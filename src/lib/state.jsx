@@ -48,6 +48,7 @@ export const initialState = () => ({
   creatures: [], // 바다·우주로 보낸 그림 { id, img, scene, at }
   chances: [], // 착한 일 찬스 { id, reason, at, usedAt, historyId }
   specialDraws: {}, // { '2026-12-25': 특별한 날 보너스로 뽑은 횟수 }
+  ddays: [], // 기다리는 날 { id, title, emoji, date: 'YYYY-MM-DD', yearly, at }
   settings: {
     drawRule: 100,
     sound: true,

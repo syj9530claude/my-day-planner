@@ -6,6 +6,7 @@ import { callName, dateKey, uid } from '../lib/time';
 import { shortName } from '../lib/special';
 import { speak, sfx } from '../lib/sound';
 import Modal from '../components/Modal';
+import DdayCard from '../components/DdayCard';
 
 const BLOODS = ['A', 'B', 'O', 'AB', '몰라요'];
 const GENDERS = ['여자', '남자'];
@@ -523,6 +524,7 @@ export default function Profile({ goSky }) {
       </section>
 
       <div className="profile-grid">
+        <DdayCard />
         {p.birthday ? (
           <ZodiacCard birthday={p.birthday} onFindSky={goSky} />
         ) : (

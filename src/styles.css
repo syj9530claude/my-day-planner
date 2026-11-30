@@ -380,7 +380,28 @@ button.chip:active { transform: scale(0.95); }
 .growth-now b { font-size: 44px; font-weight: 400; color: var(--pink-deep); }
 .growth-list { list-style: none; padding: 0; margin: 10px 0 0; }
 .growth-list li { display: grid; grid-template-columns: 1.4fr 1fr 1fr auto; align-items: center; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--line); }
-.trophy-num { font-family: var(--font-fun); font-size: 22px; }
+.dday-card { grid-column: 1 / -1; background: linear-gradient(120deg, #eef6ff, #fff 60%); }
+.dday-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; }
+.dday-head .card-title { margin: 0; }
+.dday-list { list-style: none; margin: 8px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 400px), 1fr)); gap: 10px; }
+.dday-row { display: flex; align-items: center; gap: 6px; padding: 8px 8px 8px 10px; border-radius: 20px; background: #fff; box-shadow: var(--shadow); }
+.dday-row.today { background: linear-gradient(110deg, #fff3c4, #ffe3ef); box-shadow: 0 0 0 3px var(--yellow), var(--shadow); animation: pop 0.5s ease; }
+.dday-row.past { opacity: 0.6; }
+.dday-main { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; padding: 0; border: 0; background: none; text-align: left; }
+.dday-main:disabled { opacity: 1; cursor: default; }
+.dday-emoji { flex: none; display: grid; place-items: center; width: 54px; height: 54px; border-radius: 16px; background: #f1f6ff; font-size: 32px; }
+.dday-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.dday-info b { font: 19px var(--font-fun); font-weight: 400; }
+.dday-info small { font-size: 13px; color: var(--ink-soft); }
+.dday-bar { display: block; height: 8px; border-radius: 4px; background: #eef0f6; overflow: hidden; }
+.dday-bar i { display: block; height: 100%; border-radius: 4px; background: linear-gradient(90deg, #8fd3ff, #ff8fbf); }
+.dday-num { flex: none; min-width: 70px; text-align: center; font: 24px var(--font-fun); color: #3b6fd8; }
+.dday-row.today .dday-num { color: var(--pink-deep); }
+.past-toggle { margin-top: 10px; }
+.emoji-grid.small { grid-template-columns: repeat(auto-fill, minmax(48px, 1fr)); }
+.emoji-grid.small button { height: 48px; font-size: 26px; }
+.today-dday { display: inline-flex; align-items: center; gap: 6px; margin-top: 4px; padding: 3px 12px; border: 0; border-radius: 999px; background: #eef6ff; color: #3b6fd8; font: 16px var(--font-fun); }
+.trophy-num {font-family: var(--font-fun); font-size: 22px; }
 .trophy-num b { font-size: 52px; font-weight: 400; color: var(--pink-deep); }
 .trophy-row { display: flex; flex-wrap: wrap; gap: 6px; font-size: 34px; }
 

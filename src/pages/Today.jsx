@@ -6,6 +6,7 @@ import { sfx, speak } from '../lib/sound';
 import { useImage } from '../lib/image';
 import { snapItems, streak } from '../lib/records';
 import { KIND_LABEL, drawOptions, kidName } from '../lib/special';
+import { allDdays, dLabel } from '../lib/dday';
 import CircleClock from '../components/CircleClock';
 import Gacha from '../components/Gacha';
 import Diary from '../components/Diary';
@@ -49,6 +50,8 @@ export default function Today({ goParent, goRecords }) {
   const name = kidName(state.profile);
   const opts = drawOptions(state, dk, now, total, doneCount);
   const todayGifts = state.history.filter((h) => h.date === dk);
+  // 30일 안에 오는 가장 가까운 기다리는 날
+  const soonDday = allDdays(state, now).find((d) => d.n >= 0 && d.n <= 30);
   const week = thisWeek(now);
   const streakDays = useMemo(() => streak(state, now), [state, now]);
 
@@ -130,6 +133,11 @@ export default function Today({ goParent, goRecords }) {
           <h1>
             {now.getMonth() + 1}월 {now.getDate()}일 {dayInfo(day).full}
           </h1>
+          {soonDday && (
+            <button type="button" className="today-dday" onClick={() => speak(soonDday.n > 0 ? `${soonDday.title}까지 ${soonDday.n}밤 남았어요.` : `오늘이 바로 ${soonDday.title} 날이에요!`)}>
+              {soonDday.emoji} {soonDday.n > 0 ? `${soonDday.title}까지 ${dLabel(soonDday.n)}` : `오늘은 ${soonDday.title}! 🎉`}
+            </button>
+          )}
         </div>
         <div className="today-clock">{kidTime(`${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`)}</div>
       </header>
