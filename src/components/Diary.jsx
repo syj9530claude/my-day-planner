@@ -75,7 +75,7 @@ function DiaryField({ field, value, onCommit }) {
   );
 }
 
-export default function Diary({ dk, items, title = '📔 오늘의 일기' }) {
+export default function Diary({ dk, items, title = '📔 오늘의 일기', moodQ = '오늘 기분은?' }) {
   const { state, update } = useApp();
   const d = state.diary[dk] || {};
 
@@ -91,7 +91,7 @@ export default function Diary({ dk, items, title = '📔 오늘의 일기' }) {
     <section className="card diary">
       <h3 className="card-title">{title}</h3>
       <div className="mood-row">
-        <span className="mood-q">오늘 기분은?</span>
+        <span className="mood-q">{moodQ}</span>
         {MOODS.map((m) => (
           <button
             key={m.key}

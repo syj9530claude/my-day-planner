@@ -553,7 +553,21 @@ button.chip:active { transform: scale(0.95); }
 .cal-day.today::before { background: #fff0f6; }
 .cal-day.sel { box-shadow: 0 0 0 4px var(--pink-deep); }
 .cal-day:active { transform: scale(0.94); }
-.cal-help { margin: 12px 0 0; font-size: 15px; text-align: center; }
+.records-left { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.summary-card { background: linear-gradient(165deg, #fff8e7, #fff 55%); }
+.sum-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.sum-head .card-title { margin: 0; }
+.sum-badge { display: inline-flex; align-items: center; gap: 8px; margin: 10px 0 12px; padding: 6px 16px; border-radius: 999px; background: #fff; box-shadow: inset 0 0 0 2px var(--yellow); }
+.sum-badge span { font-size: 26px; }
+.sum-badge b { font: 20px var(--font-fun); font-weight: 400; color: var(--pink-deep); }
+.sum-lines { list-style: none; margin: 0 0 12px; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.sum-lines li { display: flex; gap: 8px; align-items: flex-start; font-size: 17px; line-height: 1.45; }
+.sum-lines li span { flex: none; width: 24px; text-align: center; }
+.sum-review { padding: 12px 14px; border-radius: 16px; background: #fff; box-shadow: inset 0 0 0 2px var(--line); }
+.sum-review h4 { margin: 0 0 4px; font: 18px var(--font-fun); font-weight: 400; }
+.sum-review p { margin: 0; font-size: 18px; line-height: 1.6; }
+.sum-cheer { margin-top: 10px; padding: 10px 14px; border-radius: 16px; background: var(--pink-soft); font: 18px var(--font-fun); color: var(--pink-deep); }
+.cal-help {margin: 12px 0 0; font-size: 15px; text-align: center; }
 .day-detail { display: flex; flex-direction: column; gap: 14px; }
 .day-detail .diary { margin-top: 0; }
 .day-detail .diary-fields { grid-template-columns: 1fr; }

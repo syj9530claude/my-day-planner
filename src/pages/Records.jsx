@@ -5,6 +5,50 @@ import { MOODS, dayRecord, monthStats, moodOf, startOfDay, streak } from '../lib
 import { TIERS } from '../data/presets';
 import Diary from '../components/Diary';
 import { KIND_LABEL } from '../lib/special';
+import { daySummary } from '../lib/summary';
+import { speak } from '../lib/sound';
+
+/** 📝 하루 요약·총평 — 체크·기분·일기를 바탕으로 앱이 만든 문장 */
+function DaySummaryCard({ date }) {
+  const { state } = useApp();
+  const sm = daySummary(state, date);
+  const label = `${date.getMonth() + 1}월 ${date.getDate()}일`;
+  if (sm.empty) {
+    return (
+      <div className="card summary-card empty-sum">
+        <h3 className="card-title">📝 {label} 하루 요약</h3>
+        <p className="muted">{sm.empty}</p>
+      </div>
+    );
+  }
+  return (
+    <div className="card summary-card">
+      <div className="sum-head">
+        <h3 className="card-title">📝 {label} 하루 요약</h3>
+        <button type="button" className="icon-btn speak" aria-label="총평 읽어 주기" onClick={() => speak(`${sm.badge.text}. ${sm.review} ${sm.cheer}`)}>
+          🔊
+        </button>
+      </div>
+      <div className="sum-badge">
+        <span>{sm.badge.icon}</span>
+        <b>{sm.badge.text}</b>
+      </div>
+      <ul className="sum-lines">
+        {sm.lines.map((l, i) => (
+          <li key={i}>
+            <span>{l.icon}</span>
+            {l.text}
+          </li>
+        ))}
+      </ul>
+      <div className="sum-review">
+        <h4>💌 총평</h4>
+        <p>{sm.review}</p>
+      </div>
+      <div className="sum-cheer">{sm.cheer}</div>
+    </div>
+  );
+}
 
 const WEEK = ['월', '화', '수', '목', '금', '토', '일'];
 
@@ -70,7 +114,15 @@ function DayDetail({ date }) {
         )}
       </div>
 
-      {!future && <Diary key={r.key} dk={r.key} items={r.items} title="📔 그날의 일기" />}
+      {!future && (
+        <Diary
+          key={r.key}
+          dk={r.key}
+          items={r.items}
+          title={r.key === dateKey(today) ? '📔 오늘의 일기' : '📔 그날의 일기'}
+          moodQ={r.key === dateKey(today) ? '오늘 기분은?' : '그날 기분은?'}
+        />
+      )}
     </div>
   );
 }
@@ -132,6 +184,7 @@ export default function Records() {
       </div>
 
       <div className="records-body">
+        <div className="records-left">
         <div className="card calendar">
           <div className="cal-head">
             <button type="button" className="icon-btn" onClick={() => move(-1)} aria-label="지난 달">
@@ -172,6 +225,8 @@ export default function Records() {
             })}
           </div>
           <p className="muted cal-help">동그라미가 꽉 찰수록 많이 한 날이에요. 날짜를 눌러 보세요!</p>
+        </div>
+        <DaySummaryCard date={sel} />
         </div>
 
         <DayDetail date={sel} />

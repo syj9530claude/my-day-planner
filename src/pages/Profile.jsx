@@ -259,7 +259,7 @@ export function ProfileForm({ profile, onSave, onCancel, saveLabel = '💾 저�
       <section className="card">
         <h3 className="card-title">🙋 기본 정보</h3>
         <div className="grid2">
-          {field('이름 *', 'name', { required: true, placeholder: '예: 김하늘' })}
+          {field('이름 *', 'name', { required: true, placeholder: '예: 설유진' })}
           {field('부르는 이름 (별명)', 'nickname', { placeholder: '비우면 이름에서 성을 빼고 불러요' })}
           <div className="field">
             <span>생일</span>
