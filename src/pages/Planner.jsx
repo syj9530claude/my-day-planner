@@ -3,6 +3,7 @@ import { useApp } from '../lib/state';
 import { DAYS, dayKeyOf, durText, duration, fromMin, kidTime, overlaps, sortItems, toMin, uid } from '../lib/time';
 import { ACTIVITIES, COLORS, EXTRA_EMOJI, SAMPLE_WEEKDAY, SAMPLE_WEEKEND } from '../data/presets';
 import CircleClock from '../components/CircleClock';
+import TimelineEditor from '../components/TimelineEditor';
 import Modal from '../components/Modal';
 
 /** 같은 시간에 하는 일 찾기: id → 같이 하는 일 목록 */
@@ -158,7 +159,22 @@ export default function Planner() {
   const [day, setDay] = useState(() => dayKeyOf(new Date()));
   const [editing, setEditing] = useState(null);
   const [copying, setCopying] = useState(false);
-  const items = useMemo(() => sortItems(state.schedule[day]), [state.schedule, day]);
+  const [view, setView] = useState(() => {
+    try {
+      return localStorage.getItem('planner-view') || 'timeline';
+    } catch {
+      return 'timeline';
+    }
+  });
+  const changeView = (v) => {
+    setView(v);
+    try {
+      localStorage.setItem('planner-view', v);
+    } catch {
+      /* 저장 못 해도 괜찮음 */
+    }
+  };
+  const items =useMemo(() => sortItems(state.schedule[day]), [state.schedule, day]);
   const together = useMemo(() => togetherMap(items), [items]);
   const info = DAYS.find((d) => d.key === day);
   const planned = items.reduce((a, it) => a + duration(it), 0);
@@ -253,7 +269,28 @@ export default function Planner() {
             <div className="info-note">🔀 같은 시간에 같이 하는 일이 있어요. 동그라미 시간표에서는 안쪽 고리로, 오늘 화면에서는 ‘같이 하는 일’로 보여요.</div>
           )}
 
-          {items.length === 0 ? (
+          <div className="seg view-seg">
+            <button type="button" className={`seg-btn ${view === 'timeline' ? 'on' : ''}`} onClick={() => changeView('timeline')}>
+              ✋ 끌어서 고치기
+            </button>
+            <button type="button" className={`seg-btn ${view === 'list' ? 'on' : ''}`} onClick={() => changeView('list')}>
+              📋 목록으로 보기
+            </button>
+          </div>
+
+          {view === 'timeline' ? (
+            <TimelineEditor
+              key={day}
+              items={items}
+              onOpen={(it) => setEditing(it)}
+              onChange={(it) => update((s) => {
+                const list = s.schedule[day];
+                const i = list.findIndex((x) => x.id === it.id);
+                if (i >= 0) list[i] = it;
+              })}
+              onAdd={(m) => setEditing({ id: uid(), start: fromMin(m), end: fromMin(m + 30), title: '', emoji: '⭐', color: COLORS[items.length % COLORS.length] })}
+            />
+          ) : items.length === 0 ? (
             <div className="empty">
               <div className="big-emoji">🗓️</div>
               <p>
