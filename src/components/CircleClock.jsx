@@ -1,19 +1,37 @@
-import { span, nowMinutes, isNow } from '../lib/time';
+import { useMemo } from 'react';
+import { span, nowMinutes, isNow, overlapLanes } from '../lib/time';
 
 // 24시간 원형 시간표. 맨 위가 밤 12시(자정), 맨 아래가 낮 12시.
+// 같은 시간에 하는 일이 있으면, 먼저 시작한 일은 큰 조각으로 두고 같이 하는 일은 안쪽 고리에 그린다.
 const SIZE = 600;
 const C = SIZE / 2;
 const R = 236;
+const HUB = 52; // 가운데 동그라미 바깥
+const INNER = R * 0.6; // 안쪽 고리가 차지하는 바깥 경계
 
 const ang = (m) => (m / 1440) * Math.PI * 2 - Math.PI / 2;
 const pt = (m, r) => [C + r * Math.cos(ang(m)), C + r * Math.sin(ang(m))];
+const f = (n) => n.toFixed(2);
 
-function sectorPath(s, e, r) {
-  if (e - s >= 1440) return null;
-  const [x1, y1] = pt(s, r);
-  const [x2, y2] = pt(e, r);
+function sectorPath(s, e0, rIn, rOut) {
+  const full = e0 - s >= 1440;
+  if (full && rIn <= 0) return null;
+  const e = full ? s + 1439.9 : e0;
+  const [x1, y1] = pt(s, rOut);
+  const [x2, y2] = pt(e, rOut);
   const large = e - s > 720 ? 1 : 0;
-  return `M${C} ${C} L${x1.toFixed(2)} ${y1.toFixed(2)} A${r} ${r} 0 ${large} 1 ${x2.toFixed(2)} ${y2.toFixed(2)} Z`;
+  if (rIn <= 0) return `M${C} ${C} L${f(x1)} ${f(y1)} A${rOut} ${rOut} 0 ${large} 1 ${f(x2)} ${f(y2)} Z`;
+  const [x3, y3] = pt(e, rIn);
+  const [x4, y4] = pt(s, rIn);
+  return `M${f(x1)} ${f(y1)} A${rOut} ${rOut} 0 ${large} 1 ${f(x2)} ${f(y2)} L${f(x3)} ${f(y3)} A${rIn} ${rIn} 0 ${large} 0 ${f(x4)} ${f(y4)} Z`;
+}
+
+/** 조각의 안쪽·바깥쪽 반지름 */
+function bandOf(info) {
+  if (!info || info.lane === 0) return [0, R];
+  const w = (INNER - HUB) / (info.lanes - 1);
+  const rIn = HUB + (info.lane - 1) * w;
+  return [rIn, rIn + w];
 }
 
 const short = (t, n) => (t.length > n ? `${t.slice(0, n)}…` : t);
@@ -21,6 +39,9 @@ const short = (t, n) => (t.length > n ? `${t.slice(0, n)}…` : t);
 export default function CircleClock({ items, now = new Date(), showHand = true, onSelect, selectedId, doneIds }) {
   const nowMin = nowMinutes(now);
   const handAngle = ang(nowMin);
+  const lanes = useMemo(() => overlapLanes(items), [items]);
+  // 큰 조각(바깥)을 먼저, 안쪽 고리를 나중에 그려야 위에 보인다
+  const ordered = useMemo(() => [...items].sort((a, b) => (lanes.get(a.id)?.lane || 0) - (lanes.get(b.id)?.lane || 0)), [items, lanes]);
 
   return (
     <svg className="circle-clock" viewBox={`0 0 ${SIZE} ${SIZE}`} role="img" aria-label="동그라미 시간표">
@@ -35,9 +56,10 @@ export default function CircleClock({ items, now = new Date(), showHand = true, 
       <circle cx={C} cy={C} r={R} fill="var(--clock-empty)" />
 
       {/* 일정 조각 */}
-      {items.map((it) => {
+      {ordered.map((it) => {
         const [s, e] = span(it);
-        const d = sectorPath(s, e, R);
+        const [rIn, rOut] = bandOf(lanes.get(it.id));
+        const d = sectorPath(s, e, rIn, rOut);
         const active = showHand && isNow(it, nowMin);
         const sel = selectedId === it.id;
         const common = {
@@ -52,13 +74,20 @@ export default function CircleClock({ items, now = new Date(), showHand = true, 
       })}
 
       {/* 글자와 그림 */}
-      {items.map((it) => {
+      {ordered.map((it) => {
         const [s, e] = span(it);
         const dur = e - s;
         const mid = (s + e) / 2;
-        if (dur < 20) return null;
-        const big = dur >= 55;
-        const [x, y] = pt(mid, big ? R * 0.64 : R * 0.76);
+        const info = lanes.get(it.id);
+        const inner = info && info.lane > 0;
+        const shared = info && info.lanes > 1;
+        const [rIn, rOut] = bandOf(info);
+        // 안쪽 고리는 고리 가운데에, 안쪽 고리와 겹치는 큰 조각은 바깥쪽에 글자를 둔다
+        const rLabel = inner ? (rIn + rOut) / 2 : shared ? R * 0.8 : null;
+        const arc = (dur / 1440) * Math.PI * 2 * (rLabel || R * 0.64);
+        if (dur < 20 || (inner && arc < 30)) return null;
+        const big = !inner && dur >= 55 && !(shared && arc < 70);
+        const [x, y] = pt(mid, rLabel || (big ? R * 0.64 : R * 0.76));
         const done = doneIds?.has(it.id);
         return (
           <g key={`l-${it.id}`} className="cc-label" pointerEvents="none">

@@ -220,7 +220,19 @@ button.chip:active { transform: scale(0.95); }
 .now-bar b { position: relative; display: grid; place-items: center; height: 100%; font: 20px var(--font-fun); text-shadow: 0 0 6px #fff, 0 0 6px #fff; }
 .now-actions { display: flex; gap: 12px; flex-wrap: wrap; }
 .now-actions .btn:last-child { flex: 1; }
-.next-row { display: flex; align-items: center; gap: 10px; padding: 12px 16px; border-radius: 18px; background: rgba(255, 255, 255, 0.8); font-size: 19px; }
+.together { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 12px; border-radius: 18px; background: rgba(255, 255, 255, 0.85); box-shadow: inset 0 0 0 2px var(--line); }
+.together-label { font: 18px var(--font-fun); color: var(--ink-soft); margin-right: 4px; }
+.together-item { display: flex; align-items: center; gap: 8px; min-height: 56px; padding: 6px 14px 6px 6px; border: 0; border-radius: 16px; background: #fff; box-shadow: inset 6px 0 0 var(--c), 0 2px 6px rgba(0, 0, 0, 0.06); }
+.together-item:active { transform: scale(0.97); }
+.together-item.done { background: #f0fbf4; }
+.ti-emoji { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 12px; background: var(--c); font-size: 26px; }
+.ti-title { font: 20px var(--font-fun); }
+.together-item small { color: var(--ink-soft); }
+.together-item b { font-size: 24px; font-weight: 400; }
+.plan-items li.together .plan-item { background: #f3f0ff; box-shadow: inset 0 0 0 2px #d9ccff; }
+.together-badge { display: inline-block; margin-left: 8px; vertical-align: middle; flex: none; padding: 2px 8px; border-radius: 10px; background: #e9e1ff; color: #6b4fd8; font: 13px var(--font-fun); }
+.info-note { margin: 0 0 12px; padding: 12px 16px; border-radius: 16px; background: #f3f0ff; color: #5b45b8; }
+.next-row {display: flex; align-items: center; gap: 10px; padding: 12px 16px; border-radius: 18px; background: rgba(255, 255, 255, 0.8); font-size: 19px; }
 .next-row b { font-family: var(--font-fun); font-weight: 400; font-size: 22px; }
 .next-row .muted { margin-left: auto; }
 .today-clock-card { display: grid; place-items: center; padding: 14px; }

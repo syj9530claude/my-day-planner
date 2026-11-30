@@ -32,8 +32,13 @@ export default function Today({ goParent, goRecords }) {
   const items = useMemo(() => sortItems(state.schedule[day]), [state.schedule, day]);
   const checks = state.checks[dk] || {};
   const nm = nowMinutes(now);
-  const current = items.find((it) => isNow(it, nm));
-  const upcoming = items.filter((it) => toMin(it.start) > nm && it.id !== current?.id);
+  // 지금 하는 일이 여러 개면, 먼저 끝나는 일(보통 짧은 일)을 크게 보여 주고 나머지는 '같이 하는 일'로
+  const currents = items
+    .filter((it) => isNow(it, nm))
+    .sort((a, b) => minutesLeft(a, nm) - minutesLeft(b, nm) || toMin(b.start) - toMin(a.start));
+  const current = currents[0];
+  const together = currents.slice(1);
+  const upcoming = items.filter((it) => toMin(it.start) > nm && !currents.some((c) => c.id === it.id));
   const next = upcoming[0];
   const doneIds = useMemo(() => new Set(Object.keys(checks)), [checks]);
   const total = items.length;
@@ -149,13 +154,32 @@ export default function Today({ goParent, goRecords }) {
                 <b>⏳ {durText(left)} 남았어요</b>
               </div>
               <div className="now-actions">
-                <button type="button" className="btn ghost big" onClick={() => speak(`지금은 ${current.title} 시간이에요. ${durText(left)} 남았어요.`)}>
+                <button
+                  type="button"
+                  className="btn ghost big"
+                  onClick={() =>
+                    speak(`지금은 ${current.title} 시간이에요. ${durText(left)} 남았어요.${together.length ? ` ${together.map((t) => t.title).join(', ')}도 같이 해요.` : ''}`)
+                  }
+                >
                   🔊 읽어 줘
                 </button>
                 <button type="button" className={`btn big ${checks[current.id] ? 'done' : ''}`} onClick={() => toggle(current)}>
                   {checks[current.id] ? '✅ 했어요!' : '👍 다 했어요!'}
                 </button>
               </div>
+              {together.length > 0 && (
+                <div className="together">
+                  <span className="together-label">🔀 같이 하는 일</span>
+                  {together.map((it) => (
+                    <button key={it.id} type="button" className={`together-item ${checks[it.id] ? 'done' : ''}`} style={{ '--c': it.color }} onClick={() => toggle(it)}>
+                      <span className="ti-emoji">{it.emoji}</span>
+                      <span className="ti-title">{it.title}</span>
+                      <small>~ {kidTime(it.end)}</small>
+                      <b>{checks[it.id] ? '✅' : '👍'}</b>
+                    </button>
+                  ))}
+                </div>
+              )}
             </>
           ) : (
             <div className="empty">
@@ -236,7 +260,7 @@ export default function Today({ goParent, goRecords }) {
       <section className="task-list">
         {items.map((it) => {
           const done = !!checks[it.id];
-          const active = current?.id === it.id;
+          const active = currents.some((c) => c.id === it.id);
           const past = !active && toMin(it.start) < nm && !done;
           return (
             <button key={it.id} type="button" className={`task ${done ? 'done' : ''} ${active ? 'active' : ''} ${past ? 'past' : ''}`} style={{ '--c': it.color }} onClick={() => toggle(it)}>

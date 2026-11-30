@@ -55,7 +55,39 @@ export function minutesLeft(item, nowMin) {
   return Math.max(0, e - n);
 }
 
-export const sortItems = (items) => [...items].sort((a, b) => toMin(a.start) - toMin(b.start));
+/** 두 일정이 시간이 겹치는지 (자정을 넘는 일정도 고려) */
+export function overlaps(a, b) {
+  const [sa, ea] = span(a);
+  const [sb, eb] = span(b);
+  const hit = (a1, a2, b1, b2) => a1 < b2 && b1 < a2;
+  return hit(sa, ea, sb, eb) || hit(sa + 1440, ea + 1440, sb, eb) || hit(sa, ea, sb + 1440, eb + 1440);
+}
+
+/**
+ * 같은 시간에 하는 일을 동그라미 시간표의 바깥·안쪽 고리로 나누기.
+ * 돌려주는 값: id → { lane: 0이 가장 바깥, lanes: 그 시간대 고리 수 }
+ */
+export function overlapLanes(items) {
+  const sorted = sortItems(items);
+  const lane = new Map();
+  sorted.forEach((it) => {
+    const used = new Set(sorted.filter((o) => lane.has(o.id) && overlaps(it, o)).map((o) => lane.get(o.id)));
+    let l = 0;
+    while (used.has(l)) l += 1;
+    lane.set(it.id, l);
+  });
+  const out = new Map();
+  sorted.forEach((it) => {
+    let max = lane.get(it.id);
+    sorted.forEach((o) => {
+      if (o.id !== it.id && overlaps(it, o)) max = Math.max(max, lane.get(o.id));
+    });
+    out.set(it.id, { lane: lane.get(it.id), lanes: max + 1 });
+  });
+  return out;
+}
+
+export const sortItems =(items) => [...items].sort((a, b) => toMin(a.start) - toMin(b.start));
 
 /** 아이가 읽기 쉬운 시각: "오전 7시 30분" */
 export function kidTime(t) {

@@ -1,26 +1,18 @@
 import { useMemo, useState } from 'react';
 import { useApp } from '../lib/state';
-import { DAYS, dayKeyOf, durText, duration, fromMin, kidTime, sortItems, span, toMin, uid } from '../lib/time';
+import { DAYS, dayKeyOf, durText, duration, fromMin, kidTime, overlaps, sortItems, toMin, uid } from '../lib/time';
 import { ACTIVITIES, COLORS, EXTRA_EMOJI, SAMPLE_WEEKDAY, SAMPLE_WEEKEND } from '../data/presets';
 import CircleClock from '../components/CircleClock';
 import Modal from '../components/Modal';
 
-/** 겹치는 일정 찾기 */
-function overlaps(items) {
-  const bad = new Set();
-  const ranges = items.map((it) => [it.id, ...span(it)]);
-  for (let i = 0; i < ranges.length; i += 1) {
-    for (let j = i + 1; j < ranges.length; j += 1) {
-      const [ia, sa, ea] = ranges[i];
-      const [ib, sb, eb] = ranges[j];
-      const hit = (a1, a2, b1, b2) => a1 < b2 && b1 < a2;
-      if (hit(sa, ea, sb, eb) || hit(sa + 1440, ea + 1440, sb, eb) || hit(sa, ea, sb + 1440, eb + 1440)) {
-        bad.add(ia);
-        bad.add(ib);
-      }
-    }
-  }
-  return bad;
+/** 같은 시간에 하는 일 찾기: id → 같이 하는 일 목록 */
+function togetherMap(items) {
+  const map = new Map();
+  items.forEach((a) => {
+    const with_ = items.filter((b) => b.id !== a.id && overlaps(a, b));
+    if (with_.length) map.set(a.id, with_);
+  });
+  return map;
 }
 
 function ItemEditor({ initial, onSave, onDelete, onClose }) {
@@ -71,6 +63,7 @@ function ItemEditor({ initial, onSave, onDelete, onClose }) {
               {durText(dur)}
               {toMin(it.end) <= toMin(it.start) && <small> (다음 날까지)</small>}
             </div>
+            <small className="muted">💡 다른 일과 시간이 겹쳐도 괜찮아요. (예: 간식 먹으면서 TV 보기)</small>
           </div>
         </div>
 
@@ -166,7 +159,7 @@ export default function Planner() {
   const [editing, setEditing] = useState(null);
   const [copying, setCopying] = useState(false);
   const items = useMemo(() => sortItems(state.schedule[day]), [state.schedule, day]);
-  const bad = useMemo(() => overlaps(items), [items]);
+  const together = useMemo(() => togetherMap(items), [items]);
   const info = DAYS.find((d) => d.key === day);
   const planned = items.reduce((a, it) => a + duration(it), 0);
 
@@ -256,7 +249,9 @@ export default function Planner() {
             )}
           </div>
 
-          {bad.size > 0 && <div className="warn">⚠️ 시간이 겹치는 할 일이 있어요. 빨간 줄을 확인해 주세요.</div>}
+          {together.size > 0 && (
+            <div className="info-note">🔀 같은 시간에 같이 하는 일이 있어요. 동그라미 시간표에서는 안쪽 고리로, 오늘 화면에서는 ‘같이 하는 일’로 보여요.</div>
+          )}
 
           {items.length === 0 ? (
             <div className="empty">
@@ -270,12 +265,23 @@ export default function Planner() {
           ) : (
             <ul className="plan-items">
               {items.map((it) => (
-                <li key={it.id} className={bad.has(it.id) ? 'bad' : ''}>
+                <li key={it.id} className={together.has(it.id) ? 'together' : ''}>
                   <button type="button" className="plan-item" onClick={() => setEditing(it)}>
                     <span className="plan-emoji" style={{ background: it.color }}>
                       {it.emoji}
                     </span>
-                    <span className="plan-title">{it.title}</span>
+                    <span className="plan-title">
+                      {it.title}
+                      {together.has(it.id) && (
+                        <span className="together-badge">
+                          🔀 {together
+                            .get(it.id)
+                            .map((o) => o.emoji)
+                            .join('')}{' '}
+                          같이
+                        </span>
+                      )}
+                    </span>
                     <span className="plan-time">
                       {kidTime(it.start)} ~ {kidTime(it.end)}
                       <small>{durText(duration(it))}</small>
