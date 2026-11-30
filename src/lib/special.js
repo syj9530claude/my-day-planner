@@ -1,7 +1,13 @@
 import { callName } from './time';
 
 /** 화면에서 부르는 이름: 별명이 있으면 별명, 없으면 이름 (+받침이면 '이') */
-export const kidName = (p) => callName(p.nickname || p.name);
+// 별명이 비어 있고 세 글자 한글 이름이면 성을 빼고 불러요 (김하늘 → 하늘이)
+export const shortName = (p) => {
+  if (p.nickname) return p.nickname;
+  const n = (p.name || '').trim();
+  return n.length === 3 && /^[가-힣]+$/.test(n) ? n.slice(1) : n;
+};
+export const kidName = (p) => callName(shortName(p));
 export const appTitle = (p) => (p.nickname || p.name ? `${kidName(p)}의 하루` : '나의 하루');
 
 export const FIXED_DAYS = [

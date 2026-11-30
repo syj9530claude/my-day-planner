@@ -4,7 +4,8 @@ import { ASTERISMS, CONSTELLATIONS, byName } from '../data/stars';
 import { SIGNS, getSign } from '../data/zodiac';
 import { DEG, altAzVec, altOf, azOf, basisFromDevice, basisFromView, blendBasis, lst, project, screenDir, sunRaDec, toVec } from '../lib/sky';
 import { speak } from '../lib/sound';
-import { callName, kidTime } from '../lib/time';
+import { kidTime } from '../lib/time';
+import { kidName } from '../lib/special';
 
 const SEOUL = { lat: 37.57, lon: 126.98, label: '서울' };
 const DIRS = ['북', '북동', '동', '남동', '남', '남서', '서', '북서'];
@@ -42,7 +43,7 @@ function centerVec(c, lat, L) {
 export default function Sky({ focus }) {
   const { state } = useApp();
   const mySign = getSign(state.profile.birthday);
-  const myName = callName(state.profile.nickname || state.profile.name);
+  const myName = kidName(state.profile);
   const zodiacNames = useMemo(() => new Set(SIGNS.map((x) => x.name)), []);
 
   const canvasRef = useRef(null);

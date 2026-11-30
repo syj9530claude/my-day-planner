@@ -1,11 +1,11 @@
 import { useMemo, useState } from 'react';
 import { useApp, useNow } from '../lib/state';
-import { DAYS, callName, dateKey, dayKeyOf, dayInfo, isNow, kidTime, minutesLeft, duration, nowMinutes, sortItems, thisWeek, toMin, durText } from '../lib/time';
+import { DAYS, dateKey, dayKeyOf, dayInfo, isNow, kidTime, minutesLeft, duration, nowMinutes, sortItems, thisWeek, toMin, durText } from '../lib/time';
 import { TIERS } from '../data/presets';
 import { sfx, speak } from '../lib/sound';
 import { useImage } from '../lib/image';
 import { snapItems, streak } from '../lib/records';
-import { KIND_LABEL, drawOptions } from '../lib/special';
+import { KIND_LABEL, drawOptions, kidName } from '../lib/special';
 import CircleClock from '../components/CircleClock';
 import Gacha from '../components/Gacha';
 import Diary from '../components/Diary';
@@ -46,7 +46,7 @@ export default function Today({ goParent, goRecords }) {
   const need = Math.ceil((total * state.settings.drawRule) / 100);
   const drawn = state.history.find((h) => h.id === state.draws[dk]);
   const canDraw = total > 0 && doneCount >= need && !drawn;
-  const name = callName(state.profile.nickname || state.profile.name);
+  const name = kidName(state.profile);
   const opts = drawOptions(state, dk, now, total, doneCount);
   const todayGifts = state.history.filter((h) => h.date === dk);
   const week = thisWeek(now);

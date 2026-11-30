@@ -3,6 +3,7 @@ import { useApp } from '../lib/state';
 import { getSign, getTti, getAge, daysToBirthday, ELEMENTS } from '../data/zodiac';
 import { readFile, squareDataUrl, saveImage, deleteImage, useImage } from '../lib/image';
 import { callName, dateKey, uid } from '../lib/time';
+import { shortName } from '../lib/special';
 import { speak, sfx } from '../lib/sound';
 import Modal from '../components/Modal';
 
@@ -452,7 +453,7 @@ export default function Profile({ goSky }) {
   const photo = useImage(p.photo);
   const age = getAge(p.birthday);
   const dday = daysToBirthday(p.birthday);
-  const nick = p.nickname || p.name;
+  const nick = shortName(p);
   const giftCount = state.history.length;
 
   if (editing) {
