@@ -11,10 +11,28 @@ const MAXD = 1280; // 종이 긴 변 픽셀 (아이패드 메모리를 생각해
 const UNDO_MAX = 12;
 const PALETTE = ['#222222', '#ffffff', '#ff4d6d', '#ff8fab', '#ff9f1c', '#ffd60a', '#b5e48c', '#2dc653', '#4cc9f0', '#4361ee', '#9d4edd', '#e0aaff', '#8d5524', '#f4d6b8', '#adb5bd'];
 const SIZES = [
-  { v: 8, label: '가늘게' },
-  { v: 18, label: '보통' },
-  { v: 38, label: '굵게' },
+  { v: 4, label: '가늘게' },
+  { v: 14, label: '보통' },
+  { v: 36, label: '굵게' },
 ];
+const SIZE_MIN = 2;
+const SIZE_MAX = 90;
+const ZOOM_MIN = 1;
+const ZOOM_MAX = 5;
+
+// 종이 모양 (w:h 비율, 긴 변은 MAXD 픽셀)
+const PAPERS = [
+  { key: 'land', label: '가로', w: 4, h: 3 },
+  { key: 'port', label: '세로', w: 3, h: 4 },
+  { key: 'square', label: '정사각형', w: 1, h: 1 },
+  { key: 'wide', label: '넓게', w: 16, h: 9 },
+  { key: 'a4p', label: 'A4 세로', w: 210, h: 297 },
+  { key: 'a4l', label: 'A4 가로', w: 297, h: 210 },
+  { key: 'card', label: '카드', w: 3, h: 2 },
+  { key: 'mark', label: '책갈피', w: 1, h: 3 },
+];
+const paperPx = (p) => (p.w >= p.h ? { w: MAXD, h: Math.round((MAXD * p.h) / p.w) } : { w: Math.round((MAXD * p.w) / p.h), h: MAXD });
+const clampN = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 const TOOLS = [
   { key: 'pen', icon: '✏️', label: '펜' },
   { key: 'fill', icon: '🪣', label: '채우기' },
@@ -166,7 +184,14 @@ export default function Draw({ request }) {
   const [fit, setFit] = useState({ w: 0, h: 0 });
   const [tool, setTool] = useState('pen');
   const [color, setColor] = useState('#ff4d6d');
-  const [size, setSize] = useState(18);
+  const [size, setSize] = useState(14);
+  const [zoom, setZoom] = useState({ s: 1, x: 0, y: 0 }); // 도화지 확대·이동
+  const zoomRef = useRef(zoom);
+  zoomRef.current = zoom;
+  const paperRef = useRef(null);
+  const touches = useRef(new Map()); // 지금 화면에 닿아 있는 손가락들
+  const pinch = useRef(null);
+  const pinchLock = useRef(false); // 두 손가락을 뗄 때까지 그리기 멈춤
   const [undoCount, setUndoCount] = useState(0);
   const [modal, setModal] = useState(null); // 'pick' | 'gallery' | {view}
   const [toast, setToast] = useState('');
@@ -188,10 +213,14 @@ export default function Draw({ request }) {
     return () => ro.disconnect();
   }, [paper]);
 
-  // 새 종이가 되면 깨끗하게
+  // 새 종이가 되면 깨끗하게 + 확대 안내를 잠깐 보여 주기
+  const [hint, setHint] = useState(true);
   useEffect(() => {
     const c = paintRef.current;
     c.getContext('2d').clearRect(0, 0, c.width, c.height);
+    setHint(true);
+    const t = setTimeout(() => setHint(false), 4000);
+    return () => clearTimeout(t);
   }, [paper.key]);
 
   const showToast = (t) => {
@@ -199,11 +228,17 @@ export default function Draw({ request }) {
     setTimeout(() => setToast(''), 1800);
   };
 
-  const newPaper = useCallback(async (src = null) => {
+  const newPaper = useCallback(async (src = null, shape = null) => {
     undoRef.current = [];
     setUndoCount(0);
     dirty.current = false;
-    if (src) {
+    setZoom({ s: 1, x: 0, y: 0 });
+    if (shape) {
+      lineImgRef.current = null;
+      setLine(null);
+      setPaper({ ...paperPx(shape), key: Date.now() });
+      setTool('pen');
+    } else if (src) {
       const img = await loadImg(src);
       const s = MAXD / Math.max(img.naturalWidth, img.naturalHeight);
       lineImgRef.current = img;
@@ -261,35 +296,121 @@ export default function Draw({ request }) {
     ctx.stroke();
   };
 
+  // ───── 확대·축소 ─────
+  /** 화면의 한 점(mx, my) 아래 그림이 그대로 있도록 배율을 바꾼다 */
+  const zoomAt = useCallback((ns, mx, my) => {
+    const el = paperRef.current;
+    if (!el) return;
+    const base = zoomRef.current;
+    const rect = el.getBoundingClientRect();
+    const s = clampN(ns, ZOOM_MIN, ZOOM_MAX);
+    if (s <= 1.001) {
+      setZoom({ s: 1, x: 0, y: 0 });
+      return;
+    }
+    const lx = rect.left - base.x;
+    const ly = rect.top - base.y;
+    const px = (mx - rect.left) / base.s;
+    const py = (my - rect.top) / base.s;
+    setZoom({ s, x: mx - lx - s * px, y: my - ly - s * py });
+  }, []);
+
+  const zoomCenter = (factor) => {
+    const r = stageRef.current.getBoundingClientRect();
+    zoomAt(zoomRef.current.s * factor, r.left + r.width / 2, r.top + r.height / 2);
+  };
+
+  // PC에서는 마우스 휠로 확대·축소
+  useEffect(() => {
+    const el = stageRef.current;
+    if (!el) return undefined;
+    const onWheel = (e) => {
+      e.preventDefault();
+      zoomAt(zoomRef.current.s * Math.exp(-e.deltaY * 0.0015), e.clientX, e.clientY);
+    };
+    el.addEventListener('wheel', onWheel, { passive: false });
+    return () => el.removeEventListener('wheel', onWheel);
+  }, [zoomAt]);
+
+  const startPinch = () => {
+    // 한 손가락으로 막 그리기 시작했다면 그 줄은 없던 일로
+    const st = strokeRef.current;
+    if (st?.touch) {
+      const last = undoRef.current.pop();
+      if (last) paintRef.current.getContext('2d').putImageData(last, 0, 0);
+      setUndoCount(undoRef.current.length);
+      strokeRef.current = null;
+    }
+    pendingFill.current = null;
+    pinchLock.current = true;
+    const [a, b] = [...touches.current.values()];
+    const rect = paperRef.current.getBoundingClientRect();
+    const base = zoomRef.current;
+    const mx = (a.x + b.x) / 2;
+    const my = (a.y + b.y) / 2;
+    pinch.current = {
+      dist0: Math.hypot(a.x - b.x, a.y - b.y) || 1,
+      base,
+      lx: rect.left - base.x,
+      ly: rect.top - base.y,
+      px: (mx - rect.left) / base.s,
+      py: (my - rect.top) / base.s,
+    };
+  };
+
+  const pendingFill = useRef(null);
+  const inPaper = (e) => {
+    const r = paintRef.current.getBoundingClientRect();
+    return e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom;
+  };
+
+  // ───── 그리기 ─────
   const onDown = (e) => {
+    if (e.pointerType === 'touch') {
+      touches.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (touches.current.size >= 2) {
+        startPinch(); // 두 손가락 = 확대·이동
+        return;
+      }
+      if (pinchLock.current) return;
+    }
     if (e.pointerType === 'pen') penSeen.current = true;
     if (e.pointerType === 'touch' && penSeen.current) return; // 펜슬 쓸 때 손바닥은 무시
     if (strokeRef.current) return;
     e.preventDefault();
-    const [x, y] = pos(e);
     if (tool === 'fill') {
-      snapshot();
-      if (floodFill(paintRef.current, lineImgRef.current, x, y, color)) {
-        dirty.current = true;
-        sfx.pop();
-      } else {
-        undoRef.current.pop();
-        setUndoCount(undoRef.current.length);
+      // 채우기는 손을 뗄 때 (두 손가락 확대와 헷갈리지 않게)
+      if (inPaper(e)) {
+        const [fx, fy] = pos(e);
+        pendingFill.current = { id: e.pointerId, x: fx, y: fy };
       }
       return;
     }
+    const [x, y] = pos(e);
     try {
       e.currentTarget.setPointerCapture(e.pointerId);
     } catch {
       /* 캡처가 안 돼도 그리기는 계속 */
     }
     snapshot();
-    strokeRef.current = { id: e.pointerId, x, y };
+    strokeRef.current = { id: e.pointerId, x, y, touch: e.pointerType === 'touch' };
     seg(x, y, x, y, widthOf(e));
     dirty.current = true;
   };
 
   const onMove = (e) => {
+    if (e.pointerType === 'touch' && touches.current.has(e.pointerId)) {
+      touches.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      const P = pinch.current;
+      if (P && touches.current.size >= 2) {
+        const [a, b] = [...touches.current.values()];
+        const mx = (a.x + b.x) / 2;
+        const my = (a.y + b.y) / 2;
+        const s = clampN((P.base.s * Math.hypot(a.x - b.x, a.y - b.y)) / P.dist0, ZOOM_MIN, ZOOM_MAX);
+        setZoom(s <= 1.001 ? { s: 1, x: 0, y: 0 } : { s, x: mx - P.lx - s * P.px, y: my - P.ly - s * P.py });
+        return;
+      }
+    }
     const s = strokeRef.current;
     if (!s || e.pointerId !== s.id) return;
     const evs = e.nativeEvent.getCoalescedEvents?.() || [e.nativeEvent];
@@ -302,6 +423,23 @@ export default function Draw({ request }) {
   };
 
   const onUp = (e) => {
+    if (e.pointerType === 'touch') {
+      touches.current.delete(e.pointerId);
+      if (touches.current.size < 2) pinch.current = null;
+      if (touches.current.size === 0) pinchLock.current = false;
+    }
+    const pf = pendingFill.current;
+    if (pf && pf.id === e.pointerId) {
+      pendingFill.current = null;
+      snapshot();
+      if (floodFill(paintRef.current, lineImgRef.current, pf.x, pf.y, color)) {
+        dirty.current = true;
+        sfx.pop();
+      } else {
+        undoRef.current.pop();
+        setUndoCount(undoRef.current.length);
+      }
+    }
     if (strokeRef.current?.id === e.pointerId) strokeRef.current = null;
   };
 
@@ -350,9 +488,23 @@ export default function Draw({ request }) {
         <div className="tool-group sizes">
           {SIZES.map((s) => (
             <button key={s.v} type="button" className={`size ${size === s.v ? 'on' : ''}`} onClick={() => setSize(s.v)} aria-label={s.label}>
-              <i style={{ width: Math.min(34, s.v), height: Math.min(34, s.v), background: tool === 'eraser' ? '#ccc' : color }} />
+              <i style={{ width: Math.max(4, Math.min(30, s.v * 0.8)), height: Math.max(4, Math.min(30, s.v * 0.8)), background: tool === 'eraser' ? '#ccc' : color }} />
             </button>
           ))}
+          <label className="size-slider" aria-label="굵기">
+            <input type="range" min={SIZE_MIN} max={SIZE_MAX} step="1" value={size} onChange={(e) => setSize(Number(e.target.value))} />
+            <span className="size-preview">
+              {/* 지금 확대 상태에서 화면에 실제로 그려지는 굵기 */}
+              <i
+                style={{
+                  width: clampN(size * (fit.w / paper.w) * zoom.s * (tool === 'eraser' ? 1.6 : 1), 2, 44),
+                  height: clampN(size * (fit.w / paper.w) * zoom.s * (tool === 'eraser' ? 1.6 : 1), 2, 44),
+                  background: tool === 'eraser' ? '#ddd' : color,
+                }}
+              />
+            </span>
+            <small>{size}</small>
+          </label>
         </div>
         <div className="palette">
           {PALETTE.map((c) => (
@@ -377,7 +529,7 @@ export default function Draw({ request }) {
           <button type="button" className="tool" onClick={undo} disabled={!undoCount}>
             <span>↩️</span>되돌리기
           </button>
-          <button type="button" className="tool" onClick={() => confirmLeave() && newPaper(null)}>
+          <button type="button" className="tool" onClick={() => confirmLeave() && setModal('paper')}>
             <span>📄</span>새 종이
           </button>
           <button type="button" className="tool" onClick={() => setModal('pick')}>
@@ -403,23 +555,60 @@ export default function Draw({ request }) {
         </div>
       </div>
 
-      <div className="stage" ref={stageRef}>
-        <div className="paper" style={{ width: fit.w, height: fit.h }}>
-          <canvas
-            ref={paintRef}
-            width={paper.w}
-            height={paper.h}
-            className={`paint-layer tool-${tool}`}
-            onPointerDown={onDown}
-            onPointerMove={onMove}
-            onPointerUp={onUp}
-            onPointerCancel={onUp}
-            onPointerLeave={onUp}
-          />
+      <div className="stage" ref={stageRef} onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp}>
+        <div
+          className="paper"
+          ref={paperRef}
+          style={{ width: fit.w, height: fit.h, transform: `translate(${zoom.x}px, ${zoom.y}px) scale(${zoom.s})` }}
+        >
+          <canvas ref={paintRef} width={paper.w} height={paper.h} className={`paint-layer tool-${tool}`} />
           {line && <img className="line-layer" src={line} alt="" draggable="false" />}
         </div>
+        <div className="zoom-pad" onPointerDown={(e) => e.stopPropagation()}>
+          <button type="button" className="zoom-btn" onClick={() => zoomCenter(1.3)} aria-label="크게 보기">
+            ＋
+          </button>
+          <span className="zoom-val">{Math.round(zoom.s * 100)}%</span>
+          <button type="button" className="zoom-btn" onClick={() => zoomCenter(1 / 1.3)} disabled={zoom.s <= 1} aria-label="작게 보기">
+            －
+          </button>
+          <button type="button" className="zoom-btn fit" onClick={() => setZoom({ s: 1, x: 0, y: 0 })} disabled={zoom.s <= 1} aria-label="화면에 맞추기">
+            ⤢
+          </button>
+        </div>
+        {hint && zoom.s === 1 && <div className="zoom-hint">🤏 두 손가락으로 벌리면 크게 볼 수 있어요</div>}
         {toast && <div className="toast">{toast}</div>}
       </div>
+
+      {modal === 'paper' && (
+        <Modal title="📄 어떤 종이에 그릴까요?" onClose={() => setModal(null)} wide>
+          <div className="paper-choices">
+            {PAPERS.map((p) => {
+              const box = 96;
+              const k = box / Math.max(p.w, p.h);
+              return (
+                <button
+                  key={p.key}
+                  type="button"
+                  className="paper-choice"
+                  onClick={() => {
+                    dirty.current = false;
+                    setModal(null);
+                    newPaper(null, p);
+                    sfx.tap();
+                  }}
+                >
+                  <span className="paper-shape-box">
+                    <span className="paper-shape" style={{ width: p.w * k, height: p.h * k }} />
+                  </span>
+                  <b>{p.label}</b>
+                </button>
+              );
+            })}
+          </div>
+          <p className="muted center">A4 종이는 인쇄했을 때 종이에 꼭 맞아요. 책갈피는 길쭉하게 그려서 오려 쓸 수 있어요. ✂️</p>
+        </Modal>
+      )}
 
       {modal === 'pick' && (
         <Modal title="🖍️ 색칠할 도안 고르기" onClose={() => setModal(null)} wide>
