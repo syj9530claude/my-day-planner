@@ -15,6 +15,8 @@
   --danger: #e5484d;
   --clock-rim: #fff;
   --clock-empty: #f5f0f8;
+  --hand: #2f2a5a; /* 지금 시각 바늘 (남색) */
+  --hand-tip: #ffd23f; /* 바늘 끝·'지금' 이름표 (노랑) */
   --radius: 26px;
   --shadow: 0 8px 24px rgba(212, 138, 168, 0.18);
   --tabbar-h: 84px;
@@ -197,10 +199,12 @@ button.chip:active { transform: scale(0.95); }
 .circle-clock { width: 100%; height: auto; display: block; overflow: visible; }
 .cc-sector { transition: opacity 0.2s; }
 .cc-sector.active { animation: glow 2s ease-in-out infinite; }
+.cc-sector.selected { filter: drop-shadow(0 6px 8px rgba(74, 59, 79, 0.35)); animation: none; }
+.cc-now-tag { font-family: var(--font-fun); font-size: 18px; fill: var(--hand); }
 .cc-title { font-family: var(--font-fun); fill: var(--ink); }
 .cc-hour { font-family: var(--font-fun); font-size: 17px; fill: var(--ink-soft); }
 .cc-hour.major { font-size: 22px; fill: var(--ink); }
-.cc-now { font-family: var(--font-fun); font-size: 18px; fill: var(--pink-deep); }
+.cc-now { font-family: var(--font-fun); font-size: 18px; fill: var(--hand); }
 
 /* ───────── 오늘 ───────── */
 .today-head { display: flex; align-items: center; gap: 14px; margin-bottom: 16px; }
@@ -433,7 +437,9 @@ button.chip:active { transform: scale(0.95); }
 .clock-big { max-width: 640px; width: 100%; margin: 0 auto; }
 .clock-side { display: flex; flex-direction: column; gap: 14px; }
 .pick-card { text-align: center; background: linear-gradient(170deg, color-mix(in srgb, var(--c) 60%, #fff), #fff 80%); }
-.pick-label { font: 18px var(--font-fun); color: var(--ink-soft); }
+.pick-label { display: inline-block; padding: 3px 14px; border-radius: 999px; font: 18px var(--font-fun); color: var(--ink-soft); }
+.pick-label.now { background: var(--hand-tip); color: var(--hand); box-shadow: inset 0 0 0 2px var(--hand); }
+.pick-label.picked { background: #fff; box-shadow: 0 3px 8px rgba(74, 59, 79, 0.18); }
 .pick-emoji { font-size: 96px; line-height: 1.15; }
 .pick-card h2 { font-size: 36px; }
 .pick-card p { font-size: 19px; }

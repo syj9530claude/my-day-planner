@@ -67,7 +67,7 @@ export default function ClockPage() {
         <aside className="clock-side">
           {show ? (
             <div className="card pick-card" style={{ '--c': show.color }}>
-              <div className="pick-label">{show === current && !picked ? '지금은' : '이 시간에는'}</div>
+              <div className={`pick-label ${show === current && !picked ? 'now' : 'picked'}`}>{show === current && !picked ? '🕐 지금은' : '👆 누른 시간에는'}</div>
               <div className="pick-emoji">{show.emoji}</div>
               <h2>{show.title}</h2>
               <p>

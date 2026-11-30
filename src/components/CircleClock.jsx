@@ -50,7 +50,18 @@ export default function CircleClock({ items, now = new Date(), showHand = true, 
   const handAngle = ang(nowMin);
   const lanes = useMemo(() => overlapLanes(items), [items]);
   // 큰 조각(바깥)을 먼저, 안쪽 고리를 나중에 그려야 위에 보인다
-  const ordered = useMemo(() => [...items].sort((a, b) => (lanes.get(a.id)?.lane || 0) - (lanes.get(b.id)?.lane || 0)), [items, lanes]);
+  // 누른 조각은 맨 나중에 그려서 위로 올라오게
+  const ordered = useMemo(
+    () => [...items].sort((a, b) => (a.id === selectedId) - (b.id === selectedId) || (lanes.get(a.id)?.lane || 0) - (lanes.get(b.id)?.lane || 0)),
+    [items, lanes, selectedId],
+  );
+  /** 누른 조각은 바깥쪽으로 톡 튀어나오게 */
+  const popOut = (it) => {
+    if (it.id !== selectedId) return undefined;
+    const [s, e] = span(it);
+    const a = ang((s + e) / 2);
+    return `translate(${f(12 * Math.cos(a))} ${f(12 * Math.sin(a))})`;
+  };
 
   return (
     <svg className="circle-clock" viewBox={`0 0 ${SIZE} ${SIZE}`} role="img" aria-label="동그라미 시간표">
@@ -71,11 +82,13 @@ export default function CircleClock({ items, now = new Date(), showHand = true, 
         const d = sectorPath(s, e, rIn, rOut);
         const active = showHand && isNow(it, nowMin);
         const sel = selectedId === it.id;
+        // 지금 하는 일: 은은하게 반짝 / 누른 조각: 튀어나오고 그림자 (지금 시각 바늘과 헷갈리지 않게 분홍 테두리는 쓰지 않음)
         const common = {
           fill: it.color,
-          stroke: active || sel ? 'var(--pink-deep)' : '#fff',
-          strokeWidth: active || sel ? 7 : 3,
-          className: `cc-sector ${active ? 'active' : ''}`,
+          stroke: '#fff',
+          strokeWidth: sel ? 5 : 3,
+          className: `cc-sector ${active ? 'active' : ''} ${sel ? 'selected' : ''}`,
+          transform: popOut(it),
           onClick: onSelect ? () => onSelect(it) : undefined,
           style: onSelect ? { cursor: 'pointer' } : undefined,
         };
@@ -106,7 +119,7 @@ export default function CircleClock({ items, now = new Date(), showHand = true, 
           const [x, y] = pt(mid, rh);
           const title = fitText(it.title, fsH, roomH);
           return (
-            <g key={`l-${it.id}`} className="cc-label" pointerEvents="none">
+            <g key={`l-${it.id}`} className="cc-label" pointerEvents="none" transform={popOut(it)}>
               <text x={x} y={y - 4} textAnchor="middle" fontSize={dur >= 120 ? 38 : 32}>
                 {it.emoji}
               </text>
@@ -137,7 +150,7 @@ export default function CircleClock({ items, now = new Date(), showHand = true, 
         const [tx, ty] = pt(mid, (a + tEnd) / 2);
         const [ex, ey] = pt(mid, rE);
         return (
-          <g key={`l-${it.id}`} className="cc-label" pointerEvents="none">
+          <g key={`l-${it.id}`} className="cc-label" pointerEvents="none" transform={popOut(it)}>
             {showEmoji && (
               <text x={ex} y={ey} textAnchor="middle" dominantBaseline="central" fontSize={es}>
                 {it.emoji}
@@ -174,17 +187,17 @@ export default function CircleClock({ items, now = new Date(), showHand = true, 
 
       {/* 지금 시각 바늘 */}
       {showHand && (
-        <g className="cc-hand">
-          <line
-            x1={C}
-            y1={C}
-            x2={C + (R - 8) * Math.cos(handAngle)}
-            y2={C + (R - 8) * Math.sin(handAngle)}
-            stroke="var(--pink-deep)"
-            strokeWidth="8"
-            strokeLinecap="round"
-          />
-          <circle cx={C + (R - 8) * Math.cos(handAngle)} cy={C + (R - 8) * Math.sin(handAngle)} r="11" fill="var(--pink-deep)" stroke="#fff" strokeWidth="4" />
+        <g className="cc-hand" pointerEvents="none">
+          {/* 진한 남색 바늘 + 노란 끝 + 테두리 밖 '지금' 이름표 */}
+          <line x1={C} y1={C} x2={C + (R - 4) * Math.cos(handAngle)} y2={C + (R - 4) * Math.sin(handAngle)} stroke="#fff" strokeWidth="12" strokeLinecap="round" />
+          <line x1={C} y1={C} x2={C + (R - 4) * Math.cos(handAngle)} y2={C + (R - 4) * Math.sin(handAngle)} stroke="var(--hand)" strokeWidth="7" strokeLinecap="round" />
+          <circle cx={C + (R - 4) * Math.cos(handAngle)} cy={C + (R - 4) * Math.sin(handAngle)} r="10" fill="var(--hand-tip)" stroke="var(--hand)" strokeWidth="3" />
+          <g transform={`translate(${f(C + (R + 30) * Math.cos(handAngle))} ${f(C + (R + 30) * Math.sin(handAngle))})`}>
+            <rect x="-31" y="-16" width="62" height="32" rx="16" fill="var(--hand-tip)" stroke="var(--hand)" strokeWidth="3" />
+            <text textAnchor="middle" dominantBaseline="central" className="cc-now-tag">
+              지금
+            </text>
+          </g>
         </g>
       )}
       <circle cx={C} cy={C} r="46" fill="#fff" stroke="var(--pink)" strokeWidth="5" />
