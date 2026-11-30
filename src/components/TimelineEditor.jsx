@@ -3,10 +3,11 @@ import { durText, fromMin, kidTime, overlapLanes, span, toMin } from '../lib/tim
 import { sfx } from '../lib/sound';
 
 // 하루를 세로 막대로 보여 주고, 할 일을 손가락으로 끌어서 시간을 바꾸는 화면
-// - 가운데를 끌면: 시작·끝이 같이 움직여요 (길이는 그대로)
-// - 위·아래 손잡이를 끌면: 시작 또는 끝만 바뀌어요
-// - 빈 곳을 누르면: 그 시간에 새 할 일 추가
-const PX_PER_MIN = 1.1; // 1시간 = 66px
+// - 끌면: 시작·끝이 같이 움직여요 (길이는 그대로)
+// - 한 번 누르면 '선택' → 블록 바깥 위·아래에 큰 손잡이가 생겨서, 짧은 일도 길이를 바꿀 수 있어요
+// - 선택된 일을 한 번 더 누르거나 ✏️를 누르면 고치기 창
+// - 빈 곳을 누르면: 선택 해제, 선택된 게 없으면 그 시간에 새 할 일 추가
+const PX_PER_MIN = 1.4; // 1시간 = 84px
 const SNAP = 10; // 10분 단위로 맞춤
 const MIN_DUR = 10;
 
@@ -27,6 +28,7 @@ export default function TimelineEditor({ items, onChange, onOpen, onAdd }) {
   const drag = useRef(null);
   const [draft, setDraft] = useState(null); // 끌고 있는 동안의 미리보기 { id, start, end }
   const draftRef = useRef(null);
+  const [selected, setSelected] = useState(null); // 손잡이를 보여 줄 할 일 id
 
   const shown = useMemo(() => items.map((it) => (draft && draft.id === it.id ? { ...it, start: draft.start, end: draft.end } : it)), [items, draft]);
   const lanes = useMemo(() => overlapLanes(shown), [shown]);
@@ -85,14 +87,26 @@ export default function TimelineEditor({ items, onChange, onOpen, onAdd }) {
     draftRef.current = null;
     setDraft(null);
     if (!d.moved) {
-      onOpen(d.item);
+      // 처음 누르면 선택(손잡이 보이기), 이미 선택된 걸 또 누르면 고치기 창
+      if (d.mode === 'move') {
+        if (selected === d.id) onOpen(d.item);
+        else {
+          setSelected(d.id);
+          sfx.tap();
+        }
+      }
       return;
     }
+    setSelected(d.id);
     if (cur && (cur.start !== d.item.start || cur.end !== d.item.end)) onChange({ ...d.item, start: cur.start, end: cur.end });
   };
 
   const addAt = (e) => {
     if (e.target !== e.currentTarget) return;
+    if (selected) {
+      setSelected(null); // 빈 곳을 누르면 먼저 선택만 풀기
+      return;
+    }
     const rect = e.currentTarget.getBoundingClientRect();
     const m = Math.floor((e.clientY - rect.top) / PX_PER_MIN / 30) * 30;
     onAdd(Math.max(0, Math.min(1410, m)));
@@ -122,27 +136,51 @@ export default function TimelineEditor({ items, onChange, onOpen, onAdd }) {
               const w = 100 / info.lanes;
               const h = (seg.bottom - seg.top) * PX_PER_MIN;
               const active = draft?.id === it.id;
+              const sel = selected === it.id;
               return (
                 <div
                   key={`${it.id}-${i}`}
-                  className={`tl-block ${active ? 'dragging' : ''} ${h < 34 ? 'tiny' : ''}`}
+                  className={`tl-block ${active ? 'dragging' : ''} ${sel ? 'selected' : ''} ${h < 34 ? 'tiny' : ''}`}
                   style={{ top: seg.top * PX_PER_MIN, height: h, left: `calc(${info.lane * w}% + 3px)`, width: `calc(${w}% - 6px)`, '--c': it.color }}
                   onPointerDown={(e) => begin(e, it, 'move')}
                   onPointerMove={move}
                   onPointerUp={end}
                   onPointerCancel={end}
                 >
-                  {seg.hasStart && h >= 44 && <span className="tl-handle top" onPointerDown={(e) => begin(e, it, 'start')} aria-label="시작 시간 바꾸기" />}
-                  <span className="tl-emoji">{it.emoji}</span>
-                  <span className="tl-text">
-                    <b>{it.title}</b>
-                    {h >= 48 && (
-                      <small>
-                        {kidTime(it.start)} ~ {kidTime(it.end)}
-                      </small>
-                    )}
+                  <span className="tl-inner">
+                    <span className="tl-emoji">{it.emoji}</span>
+                    <span className="tl-text">
+                      <b>{it.title}</b>
+                      {h >= 48 && (
+                        <small>
+                          {kidTime(it.start)} ~ {kidTime(it.end)}
+                        </small>
+                      )}
+                    </span>
                   </span>
-                  {seg.hasEnd && h >= 44 && <span className="tl-handle bottom" onPointerDown={(e) => begin(e, it, 'end')} aria-label="끝 시간 바꾸기" />}
+                  {sel && seg.hasStart && (
+                    <span className="tl-knob top" onPointerDown={(e) => begin(e, it, 'start')} aria-label="시작 시간 바꾸기">
+                      <i />
+                    </span>
+                  )}
+                  {sel && seg.hasEnd && (
+                    <span className="tl-knob bottom" onPointerDown={(e) => begin(e, it, 'end')} aria-label="끝 시간 바꾸기">
+                      <i />
+                    </span>
+                  )}
+                  {sel && i === 0 && (
+                    <button
+                      type="button"
+                      className="tl-edit"
+                      onPointerDown={(e) => e.stopPropagation()}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onOpen(it);
+                      }}
+                    >
+                      ✏️ 고치기
+                    </button>
+                  )}
                 </div>
               );
             }),
@@ -150,7 +188,7 @@ export default function TimelineEditor({ items, onChange, onOpen, onAdd }) {
         </div>
       </div>
       <p className="muted tl-help">
-        ✋ 할 일을 끌면 시간이 옮겨지고, 위·아래 손잡이(━)를 끌면 길이가 바뀌어요. 짧은 일은 손잡이 대신, 눌러서 ‘10분·20분·30분…’ 버튼으로 길이를 바꿔요. 빈 곳을 누르면 새 할 일이에요.
+        ✋ 끌면 시간이 옮겨져요. 👆 한 번 누르면 위·아래에 동그란 손잡이가 생겨요 — 끌어서 길이를 바꿔요(짧은 일도 돼요). 한 번 더 누르면 고치기, 빈 곳을 누르면 새 할 일이에요.
       </p>
     </div>
   );
