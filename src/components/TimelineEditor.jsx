@@ -23,7 +23,7 @@ function segmentsOf(it) {
   ];
 }
 
-export default function TimelineEditor({ items, onChange, onOpen, onAdd }) {
+export default function TimelineEditor({ items, onChange, onOpen, onAdd, onDelete }) {
   const boxRef = useRef(null);
   const drag = useRef(null);
   const [draft, setDraft] = useState(null); // 끌고 있는 동안의 미리보기 { id, start, end }
@@ -169,17 +169,31 @@ export default function TimelineEditor({ items, onChange, onOpen, onAdd }) {
                     </span>
                   )}
                   {sel && i === 0 && (
-                    <button
-                      type="button"
-                      className="tl-edit"
-                      onPointerDown={(e) => e.stopPropagation()}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        onOpen(it);
-                      }}
-                    >
-                      ✏️ 고치기
-                    </button>
+                    <span className="tl-actions" onPointerDown={(e) => e.stopPropagation()}>
+                      <button
+                        type="button"
+                        className="tl-edit"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onOpen(it);
+                        }}
+                      >
+                        ✏️ 고치기
+                      </button>
+                      <button
+                        type="button"
+                        className="tl-edit danger"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          if (!window.confirm(`‘${it.title}’을(를) 지울까요?`)) return;
+                          onDelete(it.id);
+                          setSelected(null);
+                          sfx.undo();
+                        }}
+                      >
+                        🗑️ 지우기
+                      </button>
+                    </span>
                   )}
                 </div>
               );
@@ -188,7 +202,7 @@ export default function TimelineEditor({ items, onChange, onOpen, onAdd }) {
         </div>
       </div>
       <p className="muted tl-help">
-        ✋ 끌면 시간이 옮겨져요. 👆 한 번 누르면 위·아래에 동그란 손잡이가 생겨요 — 끌어서 길이를 바꿔요(짧은 일도 돼요). 한 번 더 누르면 고치기, 빈 곳을 누르면 새 할 일이에요.
+        ✋ 끌면 시간이 옮겨져요. 👆 한 번 누르면 위·아래에 동그란 손잡이가 생겨요 — 끌어서 길이를 바꿔요(짧은 일도 돼요). ✏️ 고치기·🗑️ 지우기 버튼도 나와요. 빈 곳을 누르면 새 할 일이에요.
       </p>
     </div>
   );

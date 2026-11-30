@@ -288,6 +288,7 @@ export default function Planner() {
                 const i = list.findIndex((x) => x.id === it.id);
                 if (i >= 0) list[i] = it;
               })}
+              onDelete={(id) => update((s) => void (s.schedule[day] = s.schedule[day].filter((x) => x.id !== id)))}
               onAdd={(m) => setEditing({ id: uid(), start: fromMin(m), end: fromMin(m + 30), title: '', emoji: '⭐', color: COLORS[items.length % COLORS.length] })}
             />
           ) : items.length === 0 ? (

@@ -253,7 +253,9 @@ button.chip:active { transform: scale(0.95); }
 .tl-knob.bottom { bottom: -22px; }
 .tl-knob i { display: block; width: 26px; height: 26px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 3px var(--ink), 0 3px 8px rgba(0, 0, 0, 0.25); }
 .tl-knob i::after { content: '⇕'; display: grid; place-items: center; height: 100%; font-size: 15px; color: var(--ink); }
-.tl-edit { position: absolute; right: 6px; top: 50%; z-index: 2; transform: translateY(-50%); min-height: 36px; padding: 4px 12px; border: 0; border-radius: 12px; background: #fff; box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2); font: 15px var(--font-fun); white-space: nowrap; }
+.tl-actions { position: absolute; right: 6px; top: 50%; z-index: 2; transform: translateY(-50%); display: flex; gap: 6px; }
+.tl-edit.danger { color: var(--danger); }
+.tl-edit { min-height: 36px; padding: 4px 12px; border: 0; border-radius: 12px; background: #fff; box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2); font: 15px var(--font-fun); white-space: nowrap; }
 .tl-emoji { font-size: 24px; flex: none; }
 .tl-block.tiny .tl-emoji { font-size: 16px; }
 .tl-text { display: flex; flex-direction: column; min-width: 0; line-height: 1.2; }
