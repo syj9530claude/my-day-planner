@@ -141,6 +141,12 @@ button.chip:active { transform: scale(0.95); }
 }
 .field input:focus, .tag-input input:focus, .reward-rows input:focus { border-color: var(--pink); }
 .field small { font-size: 14px; }
+.bday-pick { display: flex; flex-direction: column; gap: 6px; }
+.bday-selects { display: grid; grid-template-columns: 1.4fr 1fr 1fr; gap: 8px; }
+.bday-selects select {
+  width: 100%; min-width: 0; min-height: 52px; padding: 10px 12px; border: 2px solid var(--line); border-radius: 16px; background: #fff; font-size: 19px; outline: none;
+}
+.bday-selects select:focus { border-color: var(--pink); }
 .auto-value { min-height: 52px; display: flex; align-items: center; padding: 0 14px; border-radius: 16px; background: #faf6fb; color: var(--ink-soft); }
 .grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 16px; }
 .grid3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 16px; align-items: end; }
