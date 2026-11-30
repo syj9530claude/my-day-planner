@@ -130,6 +130,75 @@ function Choice({ options, value, onChange }) {
   );
 }
 
+const WEEK = '일월화수목금토';
+
+/**
+ * 생일 고르기 — 년·월·일을 큰 칸에서 하나씩 골라요.
+ * (아이패드 사파리의 달력 칸은 몇 년 전 날짜를 고르기 어렵고, 가끔 값이 안 들어가서 직접 만들었어요)
+ * 저장 모양은 예전과 같은 'YYYY-MM-DD'.
+ */
+function BirthdayPicker({ value, onChange }) {
+  const [y0, m0, d0] = value ? value.split('-').map(Number) : [0, 0, 0];
+  const [parts, setParts] = useState({ y: y0 || '', m: m0 || '', d: d0 || '' });
+  const now = new Date();
+  const thisYear = now.getFullYear();
+  const years = Array.from({ length: 20 }, (_, i) => thisYear - i);
+  const lastDay = parts.y && parts.m ? new Date(parts.y, parts.m, 0).getDate() : 31;
+
+  const pick = (k) => (e) => {
+    const next = { ...parts, [k]: e.target.value ? Number(e.target.value) : '' };
+    // 2월 30일처럼 없는 날이 되면 그 달의 마지막 날로 맞춰요
+    if (next.y && next.m && next.d) {
+      const max = new Date(next.y, next.m, 0).getDate();
+      if (next.d > max) next.d = max;
+    }
+    setParts(next);
+    if (next.y && next.m && next.d) {
+      const pad = (n) => String(n).padStart(2, '0');
+      let key = `${next.y}-${pad(next.m)}-${pad(next.d)}`;
+      if (key > dateKey(now)) key = dateKey(now); // 아직 안 온 날은 고를 수 없어요
+      onChange(key);
+    } else {
+      onChange('');
+    }
+  };
+
+  const full = parts.y && parts.m && parts.d;
+  const weekday = full ? WEEK[new Date(parts.y, parts.m - 1, parts.d).getDay()] : '';
+
+  return (
+    <div className="bday-pick">
+      <div className="bday-selects">
+        <select value={parts.y} onChange={pick('y')} aria-label="태어난 해">
+          <option value="">년</option>
+          {years.map((y) => (
+            <option key={y} value={y}>
+              {y}년
+            </option>
+          ))}
+        </select>
+        <select value={parts.m} onChange={pick('m')} aria-label="태어난 달">
+          <option value="">월</option>
+          {Array.from({ length: 12 }, (_, i) => (
+            <option key={i} value={i + 1}>
+              {i + 1}월
+            </option>
+          ))}
+        </select>
+        <select value={parts.d} onChange={pick('d')} aria-label="태어난 날">
+          <option value="">일</option>
+          {Array.from({ length: lastDay }, (_, i) => (
+            <option key={i} value={i + 1}>
+              {i + 1}일
+            </option>
+          ))}
+        </select>
+      </div>
+      {full ? <small className="muted">🗓️ {weekday}요일에 태어났어요</small> : null}
+    </div>
+  );
+}
+
 export function ProfileForm({ profile, onSave, onCancel, saveLabel = '💾 저장하기' }) {
   const [p, setP] = useState(profile);
   const [photoPreview, setPhotoPreview] = useState(null);
@@ -191,10 +260,10 @@ export function ProfileForm({ profile, onSave, onCancel, saveLabel = '💾 저�
         <div className="grid2">
           {field('이름 *', 'name', { required: true, placeholder: '예: 김하늘' })}
           {field('부르는 이름 (별명)', 'nickname', { placeholder: '비우면 이름에서 성을 빼고 불러요' })}
-          <label className="field">
+          <div className="field">
             <span>생일</span>
-            <input type="date" value={p.birthday} onChange={set('birthday')} max={dateKey()} />
-          </label>
+            <BirthdayPicker value={p.birthday} onChange={set('birthday')} />
+          </div>
           <div className="field">
             <span>나이</span>
             <div className="auto-value">{p.birthday ? `만 ${getAge(p.birthday)}살 🎈` : '생일을 넣으면 자동으로 계산돼요'}</div>
