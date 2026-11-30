@@ -34,7 +34,16 @@ function bandOf(info) {
   return [rIn, rIn + w];
 }
 
-const short = (t, n) => (t.length > n ? `${t.slice(0, n)}…` : t);
+const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+/** 글자 폭 어림 (한글은 글자 크기만큼, 영문·숫자·기호는 그 절반 조금 넘게) */
+const textW = (t, fs) => [...t].reduce((w, ch) => w + (/[가-힣ㄱ-ㅎ]/.test(ch) ? fs : fs * 0.58), 0);
+/** 주어진 길이에 들어가게 자르기 (안 들어가면 …) */
+function fitText(t, fs, room) {
+  if (textW(t, fs) <= room) return t;
+  const chars = [...t];
+  while (chars.length > 1 && textW(`${chars.join('')}…`, fs) > room) chars.pop();
+  return chars.length > 1 ? `${chars.join('')}…` : '';
+}
 
 export default function CircleClock({ items, now = new Date(), showHand = true, onSelect, selectedId, doneIds }) {
   const nowMin = nowMinutes(now);
@@ -82,25 +91,65 @@ export default function CircleClock({ items, now = new Date(), showHand = true, 
         const inner = info && info.lane > 0;
         const shared = info && info.lanes > 1;
         const [rIn, rOut] = bandOf(info);
-        // 안쪽 고리는 고리 가운데에, 안쪽 고리와 겹치는 큰 조각은 바깥쪽에 글자를 둔다
-        const rLabel = inner ? (rIn + rOut) / 2 : shared ? R * 0.8 : null;
-        const arc = (dur / 1440) * Math.PI * 2 * (rLabel || R * 0.64);
-        if (dur < 20 || (inner && arc < 30)) return null;
-        const big = !inner && dur >= 55 && !(shared && arc < 70);
-        const [x, y] = pt(mid, rLabel || (big ? R * 0.64 : R * 0.76));
+        // 글자를 놓을 수 있는 반지름 범위 (안쪽 고리가 있으면 그 바깥만)
+        const a = inner ? rIn + 2 : shared ? INNER + 4 : HUB + 10;
+        const b = inner ? rOut - 2 : R - 6;
+        const arcAt = (r) => (dur / 1440) * Math.PI * 2 * r;
         const done = doneIds?.has(it.id);
+
+        // ① 넓은 조각: 그림 위, 이름 아래로 가로쓰기
+        const rh = R * 0.62;
+        const fsH = dur >= 120 ? 20 : 17;
+        const roomH = arcAt(rh) - 12;
+        // 이름이 잘리지 않고 다 들어갈 때만 가로쓰기 (아니면 ②처럼 세워 쓰기가 더 잘 보임)
+        if (!inner && !shared && dur >= 55 && roomH >= Math.max(textW(it.title, fsH), 44)) {
+          const [x, y] = pt(mid, rh);
+          const title = fitText(it.title, fsH, roomH);
+          return (
+            <g key={`l-${it.id}`} className="cc-label" pointerEvents="none">
+              <text x={x} y={y - 4} textAnchor="middle" fontSize={dur >= 120 ? 38 : 32}>
+                {it.emoji}
+              </text>
+              {title && (
+                <text x={x} y={y + 26} textAnchor="middle" fontSize={fsH} className="cc-title">
+                  {title}
+                </text>
+              )}
+              {done && (
+                <text x={x + 24} y={y - 26} textAnchor="middle" fontSize={20}>
+                  ✅
+                </text>
+              )}
+            </g>
+          );
+        }
+
+        // ② 좁은 조각: 그림은 바깥쪽 끝에, 이름은 바퀴살 방향으로 세워 쓰기
+        const es = clamp(arcAt(b - 16) * 0.8, 0, inner ? 24 : 28); // 그림 크기는 조각 폭에 맞춤
+        const showEmoji = es >= 13;
+        const rE = b - es / 2 - 2;
+        const tEnd = showEmoji ? rE - es / 2 - 4 : b - 4;
+        const tLen = tEnd - a;
+        const fs = clamp(arcAt((a + tEnd) / 2) * 0.72, 0, 16);
+        const title = fs >= 10.5 && tLen > 24 ? fitText(it.title, fs, tLen) : '';
+        const deg = (mid / 1440) * 360 - 90; // 화면에서의 각도 (오른쪽 = 0°)
+        const flip = deg > 90 && deg < 270; // 왼쪽 반은 뒤집어서 거꾸로 안 보이게
+        const [tx, ty] = pt(mid, (a + tEnd) / 2);
+        const [ex, ey] = pt(mid, rE);
         return (
           <g key={`l-${it.id}`} className="cc-label" pointerEvents="none">
-            <text x={x} y={big ? y - 4 : y + 10} textAnchor="middle" fontSize={big ? 38 : 26}>
-              {it.emoji}
-            </text>
-            {big && (
-              <text x={x} y={y + 30} textAnchor="middle" fontSize={dur >= 120 ? 20 : 16} className="cc-title">
-                {short(it.title, dur >= 120 ? 7 : 5)}
+            {showEmoji && (
+              <text x={ex} y={ey} textAnchor="middle" dominantBaseline="central" fontSize={es}>
+                {it.emoji}
               </text>
             )}
-            {done && (
-              <text x={x + (big ? 26 : 18)} y={big ? y - 26 : y - 10} textAnchor="middle" fontSize={big ? 24 : 18}>
+            {title && (
+              <text transform={`translate(${f(tx)} ${f(ty)}) rotate(${f(flip ? deg + 180 : deg)})`} textAnchor="middle" dominantBaseline="central" fontSize={fs} className="cc-title">
+                {title}
+              </text>
+            )}
+            {done && showEmoji && (
+              <text x={ex + es * 0.45} y={ey - es * 0.45} textAnchor="middle" dominantBaseline="central" fontSize={Math.max(11, es * 0.55)}>
                 ✅
               </text>
             )}
