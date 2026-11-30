@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useApp } from '../lib/state';
 import { DAYS, dayKeyOf, durText, duration, fromMin, kidTime, overlaps, sortItems, toMin, uid } from '../lib/time';
 import { ACTIVITIES, COLORS, EXTRA_EMOJI, SAMPLE_WEEKDAY, SAMPLE_WEEKEND } from '../data/presets';
@@ -179,7 +179,28 @@ export default function Planner() {
   const info = DAYS.find((d) => d.key === day);
   const planned = items.reduce((a, it) => a + duration(it), 0);
 
+  // ↩️ 되돌리기: 요일마다 바꾸기 전 계획을 최대 20번까지 기억
+  const undoStack = useRef({});
+  const [undoN, setUndoN] = useState(0);
+  useEffect(() => setUndoN(undoStack.current[day]?.length || 0), [day]);
+  const pushUndo = () => {
+    const st = undoStack.current[day] || (undoStack.current[day] = []);
+    st.push(structuredClone(state.schedule[day]));
+    if (st.length > 20) st.shift();
+    setUndoN(st.length);
+  };
+  const undoLast = () => {
+    const st = undoStack.current[day];
+    const prev = st?.pop();
+    if (!prev) return;
+    update((s) => {
+      s.schedule[day] = prev;
+    });
+    setUndoN(st.length);
+  };
+
   const save = (it) => {
+    pushUndo();
     update((s) => {
       const list = s.schedule[day];
       const i = list.findIndex((x) => x.id === it.id);
@@ -190,6 +211,7 @@ export default function Planner() {
   };
 
   const remove = (id) => {
+    pushUndo();
     update((s) => {
       s.schedule[day] = s.schedule[day].filter((x) => x.id !== id);
     });
@@ -257,7 +279,9 @@ export default function Planner() {
                 type="button"
                 className="btn ghost danger"
                 onClick={() => {
-                  if (window.confirm(`${info.full} 계획을 모두 지울까요?`)) update((s) => void (s.schedule[day] = []));
+                  if (!window.confirm(`${info.full} 계획을 모두 지울까요?`)) return;
+                  pushUndo();
+                  update((s) => void (s.schedule[day] = []));
                 }}
               >
                 🧽 비우기
@@ -283,12 +307,20 @@ export default function Planner() {
               key={day}
               items={items}
               onOpen={(it) => setEditing(it)}
-              onChange={(it) => update((s) => {
-                const list = s.schedule[day];
-                const i = list.findIndex((x) => x.id === it.id);
-                if (i >= 0) list[i] = it;
-              })}
-              onDelete={(id) => update((s) => void (s.schedule[day] = s.schedule[day].filter((x) => x.id !== id)))}
+              onChange={(it) => {
+                pushUndo();
+                update((s) => {
+                  const list = s.schedule[day];
+                  const i = list.findIndex((x) => x.id === it.id);
+                  if (i >= 0) list[i] = it;
+                });
+              }}
+              onDelete={(id) => {
+                pushUndo();
+                update((s) => void (s.schedule[day] = s.schedule[day].filter((x) => x.id !== id)));
+              }}
+              onUndo={undoLast}
+              undoCount={undoN}
               onAdd={(m) => setEditing({ id: uid(), start: fromMin(m), end: fromMin(m + 30), title: '', emoji: '⭐', color: COLORS[items.length % COLORS.length] })}
             />
           ) : items.length === 0 ? (

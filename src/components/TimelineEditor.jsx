@@ -23,7 +23,7 @@ function segmentsOf(it) {
   ];
 }
 
-export default function TimelineEditor({ items, onChange, onOpen, onAdd, onDelete }) {
+export default function TimelineEditor({ items, onChange, onOpen, onAdd, onDelete, onUndo, undoCount = 0 }) {
   const boxRef = useRef(null);
   const drag = useRef(null);
   const [draft, setDraft] = useState(null); // 끌고 있는 동안의 미리보기 { id, start, end }
@@ -51,11 +51,44 @@ export default function TimelineEditor({ items, onChange, onOpen, onAdd, onDelet
     setDraft(draftRef.current);
   };
 
+  // ───── 선택 안 한 블록: 쓸면 화면만 내려가고, 톡 누르면 선택 ─────
+  const tapRef = useRef(null);
+  const onBlockDown = (e, it) => {
+    if (selected === it.id) {
+      begin(e, it, 'move'); // 선택한 블록만 끌어서 옮길 수 있어요
+      return;
+    }
+    tapRef.current = { id: it.id, x: e.clientX, y: e.clientY, pointer: e.pointerId };
+  };
+  const onBlockMove = (e) => {
+    const t = tapRef.current;
+    if (t && t.pointer === e.pointerId && Math.hypot(e.clientX - t.x, e.clientY - t.y) > 8) tapRef.current = null; // 쓸기였어요
+    move(e);
+  };
+  const onBlockUp = (e) => {
+    const t = tapRef.current;
+    if (t && t.pointer === e.pointerId) {
+      tapRef.current = null;
+      setSelected(t.id);
+      sfx.tap();
+      return;
+    }
+    end(e);
+  };
+  const onBlockCancel = (e) => {
+    tapRef.current = null; // 화면 내리기가 시작되면 브라우저가 취소를 보내요
+    end(e);
+  };
+
   const move = (e) => {
     const d = drag.current;
     if (!d || e.pointerId !== d.pointer) return;
-    const dy = e.clientY - d.y0;
-    if (Math.abs(dy) > 4) d.moved = true;
+    const raw = e.clientY - d.y0;
+    // 흔들림 방지: 살짝 닿은 건 무시하고, 확실히 끌었을 때부터 움직여요
+    const dead = d.mode === 'move' ? 14 : 8;
+    if (!d.moved && Math.abs(raw) < dead) return;
+    d.moved = true;
+    const dy = Math.sign(raw) * Math.max(0, Math.abs(raw) - dead);
     const delta = Math.round(dy / PX_PER_MIN / SNAP) * SNAP;
     let s = d.s0;
     let en = d.e0;
@@ -121,6 +154,12 @@ export default function TimelineEditor({ items, onChange, onOpen, onAdd, onDelet
           {dragging.emoji} {dragging.title} · {kidTime(dragging.start)} ~ {kidTime(dragging.end)} ({durText(wrap(toMin(dragging.end) - toMin(dragging.start)) || 1440)})
         </div>
       )}
+      <div className="tl-bar">
+        <span className="muted">{selected ? '✋ 고른 일을 끌어서 옮겨요' : '👆 옮길 일을 먼저 눌러 골라요'}</span>
+        <button type="button" className="btn small ghost" disabled={!undoCount} onClick={() => { onUndo(); setSelected(null); sfx.undo(); }}>
+          ↩️ 되돌리기{undoCount ? ` (${undoCount})` : ''}
+        </button>
+      </div>
       <div className="timeline" ref={boxRef}>
         <div className="tl-hours" style={{ height: 1440 * PX_PER_MIN }}>
           {Array.from({ length: 25 }, (_, h) => (
@@ -142,10 +181,10 @@ export default function TimelineEditor({ items, onChange, onOpen, onAdd, onDelet
                   key={`${it.id}-${i}`}
                   className={`tl-block ${active ? 'dragging' : ''} ${sel ? 'selected' : ''} ${h < 34 ? 'tiny' : ''}`}
                   style={{ top: seg.top * PX_PER_MIN, height: h, left: `calc(${info.lane * w}% + 3px)`, width: `calc(${w}% - 6px)`, '--c': it.color }}
-                  onPointerDown={(e) => begin(e, it, 'move')}
-                  onPointerMove={move}
-                  onPointerUp={end}
-                  onPointerCancel={end}
+                  onPointerDown={(e) => onBlockDown(e, it)}
+                  onPointerMove={onBlockMove}
+                  onPointerUp={onBlockUp}
+                  onPointerCancel={onBlockCancel}
                 >
                   <span className="tl-inner">
                     <span className="tl-emoji">{it.emoji}</span>
@@ -202,7 +241,10 @@ export default function TimelineEditor({ items, onChange, onOpen, onAdd, onDelet
         </div>
       </div>
       <p className="muted tl-help">
-        ✋ 끌면 시간이 옮겨져요. 👆 한 번 누르면 위·아래에 동그란 손잡이가 생겨요 — 끌어서 길이를 바꿔요(짧은 일도 돼요). ✏️ 고치기·🗑️ 지우기 버튼도 나와요. 빈 곳을 누르면 새 할 일이에요.
+        👆 할 일을 한 번 눌러 <b>고른 다음</b> 끌면 시간이 옮겨지고, 위·아래 동그란 손잡이로 길이를 바꿔요. 고르지 않은 일은 쓸어도 화면만 내려가요. 실수했으면 ↩️ 되돌리기!
+      </p>
+      <p className="muted tl-help small">
+        ✏️ 고치기·🗑️ 지우기는 고른 일 오른쪽에 있어요. 빈 곳을 누르면 선택이 풀리고, 한 번 더 누르면 새 할 일이에요.
       </p>
     </div>
   );
