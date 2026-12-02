@@ -5,14 +5,14 @@ const range = (from, to) => Array.from({ length: to - from + 1 }, (_, i) => from
 
 /**
  * 피아노 건반. 여러 손가락으로 함께 누르고, 쓸어서 주르륵 칠 수도 있다.
- * lit: 자동 연주 중인 음 / hint: 다음에 칠 음 / onPlay(m): 건반을 누를 때마다
+ * lit: 자동 연주 중인 음들 / hint: 다음에 칠 음 / onPlay(m, 손가락), onLift(m, 손가락): 누를 때와 뗄 때
  */
-export default function Keyboard({ from, to, voice, names, lit, hint, onPlay }) {
+export default function Keyboard({ from, to, voice, names, lit = [], hint, onPlay, onLift }) {
   const fingers = useRef(new Map()); // pointerId → { m, off }
   const boxRef = useRef(null);
   const [down, setDown] = useState([]);
   const opts = useRef({});
-  opts.current = { voice, onPlay };
+  opts.current = { voice, onPlay, onLift };
 
   const sync = () => setDown([...fingers.current.values()].map((x) => x.m).filter(Boolean));
 
@@ -22,15 +22,17 @@ export default function Keyboard({ from, to, voice, names, lit, hint, onPlay }) 
     const cur = fingers.current.get(id);
     if (cur && cur.m === m) return;
     cur?.off();
+    if (cur?.m) opts.current.onLift?.(cur.m, id);
     fingers.current.set(id, { m, off: m ? noteOn(m, opts.current.voice) : () => {} });
     sync();
-    if (m) opts.current.onPlay?.(m);
+    if (m) opts.current.onPlay?.(m, id);
   }, []);
 
   const lift = useCallback((id) => {
     const cur = fingers.current.get(id);
     if (!cur) return;
     cur.off();
+    if (cur.m) opts.current.onLift?.(cur.m, id);
     fingers.current.delete(id);
     sync();
   }, []);
@@ -39,7 +41,10 @@ export default function Keyboard({ from, to, voice, names, lit, hint, onPlay }) 
   useEffect(() => {
     const map = fingers.current;
     const all = () => {
-      map.forEach((v) => v.off());
+      map.forEach((v, id) => {
+        v.off();
+        if (v.m) opts.current.onLift?.(v.m, id);
+      });
       map.clear();
       setDown([]);
     };
@@ -57,7 +62,7 @@ export default function Keyboard({ from, to, voice, names, lit, hint, onPlay }) 
   const keys = range(from, to);
   const whites = keys.filter((m) => !isBlack(m));
   const w = 100 / whites.length;
-  const cls = (m) => `${down.includes(m) || lit === m ? 'down' : ''} ${hint === m ? 'hint' : ''}`;
+  const cls = (m) => `${down.includes(m) || lit.includes(m) ? 'down' : ''} ${hint === m ? 'hint' : ''}`;
   const keyProps = (m) => ({
     type: 'button',
     'data-m': m,

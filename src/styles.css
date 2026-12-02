@@ -875,6 +875,16 @@ button.chip:active { transform: scale(0.95); }
 .bkey.hint { background: #ffd23f; box-shadow: inset 0 0 0 4px var(--nc); }
 .key-hint { position: absolute; left: 50%; top: 56%; width: 1em; margin-left: -0.5em; line-height: 1; font-size: clamp(24px, 3.4vw, 38px); text-align: center; pointer-events: none; animation: bob 0.8s ease-in-out infinite; }
 .bkey .key-hint { top: 18%; }
+.rec-btn { background: #fff; color: var(--danger); box-shadow: 0 4px 0 #ffd9da, inset 0 0 0 2px #ffd9da; font-variant-numeric: tabular-nums; }
+.rec-btn.on { background: var(--danger); color: #fff; box-shadow: 0 4px 0 #b3262b; }
+.song-card.rec { background: linear-gradient(170deg, #e8f3ff, #f3ecff); }
+.take { flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; }
+.take-play { display: grid; place-items: center; width: 104px; height: 104px; border: 0; border-radius: 50%; background: var(--pink-deep); color: #fff; font-size: 46px; line-height: 1; box-shadow: 0 6px 0 #d9306f; }
+.take-play:active { transform: translateY(4px); box-shadow: 0 2px 0 #d9306f; }
+.take-bar { width: min(560px, 90%); height: 16px; border-radius: 8px; background: #f6eef3; overflow: hidden; }
+.take-bar i { display: block; height: 100%; border-radius: 8px; background: linear-gradient(90deg, #ff8fbf, #b388ff); }
+.take-time { font: 20px var(--font-fun); color: var(--ink-soft); font-variant-numeric: tabular-nums; }
+.take-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
 .piano-finish { text-align: center; }
 .piano-finish .modal-body { padding: 30px 24px; }
 .piano-finish h2 { font-size: 34px; margin: 8px 0 20px; }

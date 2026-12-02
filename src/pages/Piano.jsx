@@ -34,6 +34,8 @@ const nextOf = (list, cur) => list[(list.findIndex((x) => x.key === cur.key) + 1
 const blankSong = () => ({ id: uid(), title: '', beats: 4, bpm: 104, notes: [] });
 
 // 만들던 악보는 다른 탭에 다녀오거나 앱을 껐다 켜도 남아 있게
+const REC_MAX = 10 * 60 * 1000; // 녹음은 한 번에 10분까지
+const clock = (ms) => `${Math.floor(ms / 60000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, '0')}`;
 const DRAFT_KEY = 'piano-draft';
 function loadDraft() {
   try {
@@ -88,12 +90,12 @@ function ScoreThumb({ score, onOpen }) {
 
 export default function Piano({ full, setFull }) {
   const { state, update } = useApp();
-  const [view, setView] = useState({ type: 'home' }); // home | song(id) | photo(id) | make
+  const [view, setView] = useState({ type: 'home' }); // home | song(id) | photo(id) | rec(id) | make
   const [voice, setVoice] = useState(VOICES[0]);
   const [names, setNames] = useState(true);
   const [oct, setOct] = useState(1);
   const [speed, setSpeed] = useState(SPEEDS[1]);
-  const [mode, setMode] = useState('free'); // free | listen | follow
+  const [mode, setMode] = useState('free'); // free | listen | follow | play(녹음 재생)
   const [pos, setPos] = useState(-1);
   const [wrong, setWrong] = useState(null); // 틀렸을 때 알려 줄 음
   const [finish, setFinish] = useState(null); // { stars }
@@ -107,6 +109,12 @@ export default function Piano({ full, setFull }) {
   const moreRef = useRef(null);
   const player = useRef({ timer: 0, off: null });
   const misses = useRef(0);
+  const rec = useRef(null); // 녹음 중: { t0, notes, held }
+  const [recOn, setRecOn] = useState(false);
+  const [recMs, setRecMs] = useState(0);
+  const [playMs, setPlayMs] = useState(0);
+  const [lit, setLit] = useState([]); // 재생 중에 눌린 건반
+  const [naming, setNaming] = useState(null); // 녹음 이름 바꾸기
   const posRef = useRef(-1);
 
   useEffect(() => {
@@ -123,6 +131,7 @@ export default function Piano({ full, setFull }) {
 
   const songs = useMemo(() => [...SONGS, ...state.mySongs.map((s) => ({ ...s, mine: true, emoji: '📝' }))], [state.mySongs]);
   const song = view.type === 'song' ? songs.find((s) => s.id === view.id) : view.type === 'make' ? draft : null;
+  const take = view.type === 'rec' ? state.recordings.find((r) => r.id === view.id) : null;
   const score = view.type === 'photo' ? state.scores.find((s) => s.id === view.id) : null;
   const sidePhoto = view.type === 'make' && state.scores.find((s) => s.id === withPhoto);
 
@@ -136,6 +145,8 @@ export default function Piano({ full, setFull }) {
     player.current.off = null;
     posRef.current = -1;
     setPos(-1);
+    setLit([]);
+    setPlayMs(0);
     setMode('free');
     setWrong(null);
   }, []);
@@ -148,13 +159,108 @@ export default function Piano({ full, setFull }) {
   );
   // 다른 앱으로 넘어가면 자동 연주를 멈춘다
   useEffect(() => {
-    const onVis = () => document.visibilityState === 'hidden' && player.current.off && stop();
+    const onVis = () => {
+      if (document.visibilityState !== 'hidden') return;
+      if (player.current.off) stop();
+      finishRef.current();
+    };
     document.addEventListener('visibilitychange', onVis);
     return () => document.removeEventListener('visibilitychange', onVis);
   }, [stop]);
 
+  // ───── ⏺ 녹음: 소리가 아니라 '어떤 건반을 언제, 얼마나' 눌렀는지 적어 둔다 (마이크를 쓰지 않음) ─────
+  const startRec = () => {
+    if (mode === 'play') stop();
+    rec.current = { t0: 0, notes: [], held: new Map() };
+    setRecMs(0);
+    setRecOn(true);
+  };
+  const recDown = (m, finger) => {
+    const r = rec.current;
+    if (!r) return;
+    const now = performance.now();
+    if (!r.notes.length) r.t0 = now; // 첫 건반을 누른 순간부터 시작
+    r.held.set(finger, r.notes.length);
+    r.notes.push([Math.round(now - r.t0), m, 0]);
+  };
+  const recUp = (m, finger) => {
+    const r = rec.current;
+    const i = r?.held.get(finger);
+    if (i === undefined) return;
+    r.notes[i][2] = Math.max(40, Math.round(performance.now() - r.t0 - r.notes[i][0]));
+    r.held.delete(finger);
+  };
+  /** 녹음을 끝내고 저장한다. 저장한 녹음의 id를 돌려준다 (아무것도 안 쳤으면 null) */
+  const finishRec = () => {
+    const r = rec.current;
+    if (!r) return null;
+    [...r.held.keys()].forEach((finger) => recUp(0, finger));
+    rec.current = null;
+    setRecOn(false);
+    if (!r.notes.length) return null;
+    const id = uid();
+    const d = new Date();
+    update((s) => {
+      const day = `${d.getMonth() + 1}월 ${d.getDate()}일 연주`;
+      const n = s.recordings.filter((x) => x.title.startsWith(day)).length + 1;
+      s.recordings.unshift({ id, title: `${day} ${n}`, voice: voice.key, ms: Math.max(...r.notes.map(([t, , len2]) => t + len2)), notes: r.notes, at: d.getTime() });
+    });
+    return id;
+  };
+  const finishRef = useRef(finishRec);
+  finishRef.current = finishRec;
+  useEffect(() => () => void finishRef.current(), []); // 다른 탭으로 가도 치던 건 저장
+  useEffect(() => {
+    if (!recOn) return undefined;
+    const t = setInterval(() => {
+      const r = rec.current;
+      if (!r?.notes.length) return;
+      const ms = performance.now() - r.t0;
+      setRecMs(ms);
+      if (ms > REC_MAX) finishRef.current();
+    }, 250);
+    return () => clearInterval(t);
+  }, [recOn]);
+
+  // ───── ▶ 녹음 재생 ─────
+  const playTake = (tk) => {
+    stop();
+    setMode('play');
+    const acts = tk.notes.flatMap(([t, m, d], i) => [{ t, m, i, on: true }, { t: t + d, m, i, on: false }]).sort((a, b) => a.t - b.t || a.on - b.on);
+    const offs = new Map();
+    const t0 = performance.now() + 150;
+    let k = 0;
+    player.current.off = () => {
+      offs.forEach((x) => x.off());
+      offs.clear();
+    };
+    const tick = () => {
+      const now = performance.now() - t0;
+      let changed = false;
+      while (k < acts.length && acts[k].t <= now + 4) {
+        const a = acts[k];
+        if (a.on) offs.set(a.i, { m: a.m, off: noteOn(a.m, tk.voice) });
+        else {
+          offs.get(a.i)?.off();
+          offs.delete(a.i);
+        }
+        changed = true;
+        k += 1;
+      }
+      if (changed) setLit([...offs.values()].map((x) => x.m));
+      if (k >= acts.length) {
+        stop();
+        return;
+      }
+      setPlayMs(Math.max(0, now));
+      player.current.timer = setTimeout(tick, Math.max(0, Math.min(200, acts[k].t - (performance.now() - t0))));
+    };
+    tick();
+  };
+
   const open = (v) => {
     stop();
+    if (v.type === 'make' || v.type === 'rec') finishRec();
     setFinish(null);
     setView(v);
   };
@@ -193,7 +299,8 @@ export default function Piano({ full, setFull }) {
     jump(skipRests(0));
   };
 
-  const onPlay = (m) => {
+  const onPlay = (m, finger) => {
+    recDown(m, finger);
     if (view.type === 'make') {
       if (mode === 'free') setDraft((d) => ({ ...d, notes: [...d.notes, { m, len }] }));
       return;
@@ -282,15 +389,15 @@ export default function Piano({ full, setFull }) {
     open({ type: 'make' });
   };
 
-  const fixedRange = view.type === 'song';
+  const fixedRange = view.type === 'song' || view.type === 'rec';
   // 내가 만든 악보가 낮은·높은 소리를 쓰면 그 음이 다 보이는 자리로
   const songRange = useMemo(() => {
-    const ms = (song?.notes || []).filter((n) => n.m).map((n) => n.m);
+    const ms = take ? take.notes.map((n) => n[1]) : (song?.notes || []).filter((n) => n.m).map((n) => n.m);
     if (!fixedRange || !ms.length) return null;
     const lo = Math.min(60, ...ms);
     const hi = Math.max(84, ...ms);
     return { from: Math.floor(lo / 12) * 12, to: Math.ceil(hi / 12) * 12 };
-  }, [song, fixedRange]);
+  }, [song, take, fixedRange]);
   const keysRange = songRange || RANGES[oct];
   const cur = song && pos >= 0 ? song.notes[pos] : null;
 
@@ -304,11 +411,27 @@ export default function Piano({ full, setFull }) {
             <button type="button" className="btn small ghost" onClick={() => open({ type: 'home' })}>
               ◀ 노래 목록
             </button>
-            <h1>{view.type === 'make' ? '✏️ 악보 만들기' : `${song?.emoji || '📷'} ${song?.title || score?.title || ''}`}</h1>
+            <h1>{view.type === 'make' ? '✏️ 악보 만들기' : `${song?.emoji || (take ? '🎙️' : '📷')} ${song?.title || score?.title || take?.title || ''}`}</h1>
           </>
         )}
         <span className="spacer" />
-        <button type="button" className="btn small ghost" onClick={() => setVoice(nextOf(VOICES, voice))} aria-label="소리 바꾸기">
+        {view.type !== 'make' && (
+          <button
+            type="button"
+            className={`btn small rec-btn ${recOn ? 'on' : ''}`}
+            onClick={() => {
+              if (!recOn) {
+                startRec();
+                return;
+              }
+              const id = finishRec();
+              if (id) open({ type: 'rec', id });
+            }}
+          >
+            {recOn ? (recMs ? `⏹ 녹음 끝 ${clock(recMs)}` : '⏹ 건반을 눌러요!') : '🔴 녹음'}
+          </button>
+        )}
+        <button type="button" className="btn small ghost" disabled={recOn} onClick={() => setVoice(nextOf(VOICES, voice))} aria-label="소리 바꾸기">
           {voice.icon} {voice.label}
         </button>
         <button type="button" className={`btn small ${names ? '' : 'ghost'}`} aria-pressed={names} onClick={() => setNames((v) => !v)}>
@@ -337,6 +460,20 @@ export default function Piano({ full, setFull }) {
                 </button>
               ))}
             </div>
+            <h2>🎙️ 내 연주 녹음</h2>
+            {state.recordings.length ? (
+              <div className="song-grid">
+                {state.recordings.map((r) => (
+                  <button key={r.id} type="button" className="song-card rec" onClick={() => open({ type: 'rec', id: r.id })}>
+                    <span className="song-emoji">▶️</span>
+                    <b>{r.title}</b>
+                    <small>{clock(r.ms)}</small>
+                  </button>
+                ))}
+              </div>
+            ) : (
+              <p className="muted">위의 🔴 녹음을 누르고 건반을 쳐 보세요. 내가 친 노래를 다시 들을 수 있어요!</p>
+            )}
             <h2>📷 내 악보 사진</h2>
             <div className="song-grid">
               <button type="button" className="song-card add" onClick={() => fileRef.current.click()}>
@@ -408,6 +545,37 @@ export default function Piano({ full, setFull }) {
             </div>
             <SheetMusic song={song} at={pos} doneTo={Math.max(0, pos)} names={names} />
           </>
+        )}
+
+        {view.type === 'rec' && take && (
+          <div className="take">
+            <button type="button" className="take-play" onClick={() => (mode === 'play' ? stop() : playTake(take))} aria-label={mode === 'play' ? '멈추기' : '재생하기'}>
+              {mode === 'play' ? '⏹' : '▶'}
+            </button>
+            <div className="take-bar" aria-hidden="true">
+              <i style={{ width: `${Math.min(100, (playMs / take.ms) * 100)}%` }} />
+            </div>
+            <div className="take-time">
+              {clock(playMs)} / {clock(take.ms)}
+            </div>
+            <div className="take-actions">
+              <button type="button" className="btn ghost" onClick={() => setNaming(take.title)}>
+                ✏️ 이름 바꾸기
+              </button>
+              <button
+                type="button"
+                className="btn ghost danger"
+                onClick={() => {
+                  if (!window.confirm(`‘${take.title}’ 녹음을 지울까요?`)) return;
+                  const { id } = take;
+                  open({ type: 'home' });
+                  update((s) => void (s.recordings = s.recordings.filter((x) => x.id !== id)));
+                }}
+              >
+                🗑️ 지우기
+              </button>
+            </div>
+          </div>
         )}
 
         {view.type === 'photo' && score && (
@@ -491,7 +659,7 @@ export default function Piano({ full, setFull }) {
         )}
       </div>
 
-      <Keyboard from={keysRange.from} to={keysRange.to} voice={voice.key} names={names} lit={mode === 'listen' ? cur?.m : null} hint={mode === 'follow' ? cur?.m : null} onPlay={onPlay} />
+      <Keyboard from={keysRange.from} to={keysRange.to} voice={voice.key} names={names} lit={mode === 'play' ? lit : mode === 'listen' && cur ? [cur.m] : undefined} hint={mode === 'follow' ? cur?.m : null} onPlay={onPlay} onLift={recUp} />
 
       <input
         ref={fileRef}
@@ -520,6 +688,35 @@ export default function Piano({ full, setFull }) {
             </button>
             <button type="button" className="btn" disabled={busy} onClick={saveScore}>
               {busy ? '저장 중…' : '💾 저장'}
+            </button>
+          </div>
+        </Modal>
+      )}
+
+      {naming !== null && take && (
+        <Modal title="✏️ 녹음 이름 바꾸기" onClose={() => setNaming(null)}>
+          <label className="field">
+            <span>이름</span>
+            <input value={naming} onChange={(e) => setNaming(e.target.value)} placeholder="예: 할머니께 들려줄 노래" />
+          </label>
+          <div className="form-actions">
+            <span className="spacer" />
+            <button type="button" className="btn ghost" onClick={() => setNaming(null)}>
+              취소
+            </button>
+            <button
+              type="button"
+              className="btn"
+              disabled={!naming.trim()}
+              onClick={() => {
+                update((s) => {
+                  const r = s.recordings.find((x) => x.id === take.id);
+                  if (r) r.title = naming.trim();
+                });
+                setNaming(null);
+              }}
+            >
+              저장
             </button>
           </div>
         </Modal>
