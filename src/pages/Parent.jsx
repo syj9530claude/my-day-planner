@@ -6,6 +6,7 @@ import { uid } from '../lib/time';
 import { appTitle } from '../lib/special';
 import Planner from './Planner';
 import ParentChances from './ParentChances';
+import ParentMath from './ParentMath';
 import { KIND_LABEL } from '../lib/special';
 
 /** "0.5"처럼 소수점을 입력하는 도중에도 글자가 사라지지 않게 문자열로 들고 있는다 */
@@ -264,6 +265,7 @@ const TABS = [
   { key: 'rewards', label: '🎁 선물 상자' },
   { key: 'chances', label: '🎟️ 찬스·특별한 날' },
   { key: 'history', label: '📜 선물 기록' },
+  { key: 'math', label: '🧮 수학' },
   { key: 'settings', label: '⚙️ 설정·백업' },
 ];
 
@@ -291,6 +293,7 @@ export default function Parent({ onLock }) {
       {tab === 'rewards' && <RewardsEdit />}
       {tab === 'chances' && <ParentChances />}
       {tab === 'history' && <History />}
+      {tab === 'math' && <ParentMath />}
       {tab === 'settings' && <Settings />}
     </div>
   );

@@ -37,6 +37,7 @@
 | 🧒 나(프로필·별자리·띠) | `src/pages/Profile.jsx`, `src/data/zodiac.js` |
 | 🎨 그림·바다/우주 보내기 | `src/pages/Draw.jsx`, `src/components/Aquarium.jsx` |
 | 🎹 피아노(따라 치기·악보 사진·악보 만들기) | `src/pages/Piano.jsx`, `src/components/Keyboard.jsx`, `src/components/SheetMusic.jsx`, `src/lib/piano.js`, `src/data/songs.js` |
+| 🧮 수학(연산 학습지·비법·인쇄) | `src/pages/MathPage.jsx`, `src/components/MathArt.jsx`(문제·비법 그림), `src/components/MathPrint.jsx`(종이 학습지), `src/lib/math.js`(단원·문제·비법 만들기), `src/pages/ParentMath.jsx`(부모용 기록) |
 | ✂️ 도안함 | `src/pages/Scrap.jsx` |
 | 🌌 별자리 하늘 지도 | `src/pages/Sky.jsx`, `src/lib/sky.js`, `src/data/stars.js` |
 | 🔒 엄마아빠 방 | `src/pages/Parent.jsx`, `src/pages/ParentChances.jsx`, `src/pages/Planner.jsx`, `src/components/ParentGate.jsx` |

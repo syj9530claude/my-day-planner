@@ -10,6 +10,7 @@ import Parent from './pages/Parent';
 import Records from './pages/Records';
 import Sky from './pages/Sky';
 import Piano from './pages/Piano';
+import MathPage from './pages/MathPage';
 import ParentGate from './components/ParentGate';
 import Welcome from './pages/Welcome';
 import { appTitle } from './lib/special';
@@ -19,6 +20,7 @@ const TABS = [
   { key: 'clock', icon: '🕐', label: '시간표' },
   { key: 'record', icon: '📅', label: '기록' },
   { key: 'me', icon: '🧒', label: '나' },
+  { key: 'math', icon: '🧮', label: '수학' },
   { key: 'draw', icon: '🎨', label: '그림' },
   { key: 'piano', icon: '🎹', label: '피아노' },
   { key: 'scrap', icon: '✂️', label: '도안' },
@@ -111,6 +113,7 @@ export default function App() {
         <div className="draw-wrap" hidden={tab !== 'draw'}>
           <Draw request={colorReq} />
         </div>
+        {tab === 'math' && <MathPage />}
         {tab === 'piano' && <Piano full={pianoFull} setFull={setPianoFull} />}
         {tab === 'scrap' && (
           <Scrap

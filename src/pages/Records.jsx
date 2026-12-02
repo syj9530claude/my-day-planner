@@ -7,6 +7,7 @@ import Diary from '../components/Diary';
 import { KIND_LABEL } from '../lib/special';
 import { daySummary } from '../lib/summary';
 import { speak } from '../lib/sound';
+import { mathOfDay } from '../lib/math';
 
 /** 📝 하루 요약·총평 — 체크·기분·일기를 바탕으로 앱이 만든 문장 */
 function DaySummaryCard({ date }) {
@@ -59,6 +60,7 @@ function DayDetail({ date }) {
   const future = startOfDay(date) > today;
   const label = `${date.getMonth() + 1}월 ${date.getDate()}일 ${'일월화수목금토'[date.getDay()]}요일`;
   const mood = moodOf(r.diary?.mood);
+  const math = mathOfDay(state.mathLog, r.key);
 
   return (
     <div className="day-detail">
@@ -113,6 +115,18 @@ function DayDetail({ date }) {
           <p className="muted">계획이 없는 날이에요.</p>
         )}
       </div>
+
+      {math && (
+        <div className="card gift-line">
+          <span className="gift-emoji">🧮</span>
+          <div>
+            <small>수학 학습지 {math.sheets}장</small>
+            <b>
+              {math.total}문제를 풀고 {math.first}문제를 한 번에 맞혔어요
+            </b>
+          </div>
+        </div>
+      )}
 
       {!future && (
         <Diary

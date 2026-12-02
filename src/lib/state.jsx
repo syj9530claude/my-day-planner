@@ -53,6 +53,9 @@ export const initialState = () => ({
   mySongs: [], // 내가 만든 악보 { id, title, beats, bpm, notes: [{ m, len }], at }
   recordings: [], // 내 연주 녹음 { id, title, voice, ms, notes: [[시작ms, 음, 길이ms]], at }
   songStars: {}, // 따라 치기 최고 별 { songId: 1~3 }
+  mathStars: {}, // 수학 단원별 최고 별 { 단원: 1~3 }
+  mathLog: [], // 푼 학습지 기록 { id, u, date, at, total, first, tips, by }
+  mathMiss: [], // 헷갈린 문제 { u, k, a, b, c, at } — 한 번에 맞히면 빠진다
   settings: {
     drawRule: 100,
     sound: true,
@@ -60,6 +63,7 @@ export const initialState = () => ({
     specialOn: true, // 생일·크리스마스·어린이날 보너스 뽑기
     specialBonus: 1,
     customDays: [], // { id, md: '03-14', name, emoji }
+    mathCount: 10, // 수학 한 장에 몇 문제
     cheerImages: [], // 축하해 줄 친구 사진 (이미지 id)
   },
 });

@@ -1,0 +1,486 @@
+// 수학 놀이: 문제 만들기와 '쉬운 방법(비법)' 만들기. 화면 없이 계산만 한다.
+//
+// 문제 모양 { u: 단원, k: 종류, a, b, c }
+//   count  그림 a개 세기            seq    a부터 b씩 커지는 수 4개 중 c번째가 빈칸
+//   bond   전체 a를 b와 나머지로 (c: 0 나머지가 빈칸 / 1 전체가 빈칸)
+//   add    a + b = □                sub    a − b = □
+//   fill   a와 더해 10 (c: 0 → a + □ = 10 / 1 → □ + a = 10)
+//
+// 비법 모양 { name, steps: [{ say: 읽어 줄 말, pic: 그림, eq: 식, ask }] }
+//   마지막 단계에는 ask가 있다: 문제를 푸는 중에는 답 대신 이 물음을 보여 준다.
+//   마지막 식의 {13}은 답 자리 — 푸는 중에는 ?로 가린다.
+
+const NATIVE = ['', '한', '두', '세', '네', '다섯', '여섯', '일곱', '여덟', '아홉', '열'];
+const seq = (n, fn) => Array.from({ length: n }, (_, i) => fn(i));
+
+/** 숫자 뒤에 알맞은 말 붙이기: j(8, '을') → '8을', j(5, '을') → '5를' */
+export function j(n, w) {
+  const last = n % 10;
+  const closed = ![2, 4, 5, 9].includes(last); // 영·일·삼·육·칠·팔·십은 받침이 있다
+  if (w === '으로') return `${n}${[0, 3, 6].includes(last) ? '으로' : '로'}`;
+  const open = { 을: '를', 이: '가', 은: '는', 과: '와', 이에요: '예요' }[w];
+  return `${n}${closed ? w : open}`;
+}
+
+export function answerOf(p) {
+  if (p.k === 'count') return p.a;
+  if (p.k === 'seq') return p.a + p.b * p.c;
+  if (p.k === 'bond') return p.c ? p.a : p.a - p.b;
+  if (p.k === 'fill') return 10 - p.a;
+  return p.k === 'add' ? p.a + p.b : p.a - p.b;
+}
+
+/** 식을 칸으로 나눈 것. null이 빈칸 */
+export function cellsOf(p) {
+  if (p.k === 'seq') return seq(4, (i) => (i === p.c ? null : p.a + p.b * i));
+  if (p.k === 'fill') return p.c ? [null, '+', p.a, '=', 10] : [p.a, '+', null, '=', 10];
+  return [p.a, p.k === 'add' ? '+' : '−', p.b, '=', null];
+}
+
+export const pid = (p) => [p.k, p.a, p.b ?? '', p.c ?? ''].join('-');
+
+/** 짧은 글로: 8 + 5 (엄마 아빠 기록용) */
+export function textOf(p) {
+  if (p.k === 'count') return `그림 ${p.a}개 세기`;
+  if (p.k === 'seq') return cellsOf(p).map((x) => x ?? '□').join(', ');
+  if (p.k === 'bond') return p.c ? `${j(p.b, '과')} ${p.a - p.b} 모으기` : `${j(p.a, '을')} ${j(p.b, '과')} □로 가르기`;
+  return cellsOf(p).map((x) => x ?? '□').join(' ');
+}
+
+/** 소리로 읽어 줄 문제 */
+export function sayOf(p) {
+  if (p.k === 'count') return '그림이 모두 몇 개일까요?';
+  if (p.k === 'seq') return '빈칸에 들어갈 수는 몇일까요?';
+  if (p.k === 'bond') return p.c ? `${j(p.b, '과')} ${j(p.a - p.b, '을')} 모으면 몇일까요?` : `${j(p.a, '은')} ${j(p.b, '과')} 몇으로 가를 수 있을까요?`;
+  if (p.k === 'fill') return `${j(p.a, '과')} 몇을 더하면 10이 될까요?`;
+  return `${p.a} ${p.k === 'add' ? '더하기' : '빼기'} ${j(p.b, '은')} 몇일까요?`;
+}
+
+// ───────── 단원 ─────────
+const pairs = (as, bs, fn) => as.flatMap((a) => bs.map((b) => fn(a, b))).filter(Boolean);
+const from = (lo, hi, step = 1) => seq(Math.floor((hi - lo) / step) + 1, (i) => lo + i * step);
+
+export const STAGES = [
+  { key: 1, icon: '🌱', title: '수와 친해지기' },
+  { key: 2, icon: '🌼', title: '더하기와 빼기 시작' },
+  { key: 3, icon: '🌳', title: '10보다 큰 수' },
+  { key: 4, icon: '🚀', title: '큰 수 도전' },
+];
+
+export const UNITS = [
+  {
+    id: 'count', stage: 1, emoji: '🍓', title: '몇 개일까?', sub: '15까지 세기', tip: '5개씩 묶어서 세면 빨라요.',
+    ex: { k: 'count', a: 8 },
+    pool: () => from(4, 15).map((a) => ({ k: 'count', a })),
+  },
+  {
+    id: 'seq', stage: 1, emoji: '🐛', title: '수의 순서', sub: '50까지 빈칸 채우기', tip: '바로 옆의 수를 보고 1만큼 앞이나 뒤로 가요.',
+    ex: { k: 'seq', a: 6, b: 1, c: 2 },
+    pool: () => pairs(from(1, 47), from(0, 3), (a, c) => ({ k: 'seq', a, b: 1, c })),
+  },
+  {
+    id: 'split', stage: 1, emoji: '🍡', title: '가르기와 모으기', sub: '9까지', tip: '동그라미를 그려서 둘로 묶어 봐요.',
+    ex: { k: 'bond', a: 7, b: 3, c: 0 },
+    pool: () => from(3, 9).flatMap((a) => pairs(from(1, a - 1), [0, 1], (b, c) => ({ k: 'bond', a, b, c }))),
+  },
+  {
+    id: 'add9', stage: 2, emoji: '🐣', title: '작은 수 더하기', sub: '답이 9까지', tip: '큰 수부터 시작해서 이어 세요.',
+    ex: { k: 'add', a: 3, b: 5 },
+    pool: () => pairs(from(1, 8), from(1, 8), (a, b) => a + b <= 9 && { k: 'add', a, b }),
+  },
+  {
+    id: 'sub9', stage: 2, emoji: '🍪', title: '작은 수 빼기', sub: '9까지', tip: '조금 빼면 거꾸로 세고, 많이 빼면 사이를 세요.',
+    ex: { k: 'sub', a: 7, b: 2 },
+    pool: () => pairs(from(2, 9), from(1, 9), (a, b) => b <= a && { k: 'sub', a, b }),
+  },
+  {
+    id: 'ten', stage: 2, emoji: '🤝', title: '10의 짝꿍', sub: '10 만들기와 10에서 빼기', tip: '짝꿍을 외워요: 1과 9, 2와 8, 3과 7, 4와 6, 5와 5.',
+    ex: { k: 'fill', a: 7, c: 0 },
+    pool: () => from(1, 9).flatMap((a) => [{ k: 'fill', a, c: 0 }, { k: 'fill', a, c: 1 }, { k: 'sub', a: 10, b: a }]),
+  },
+  {
+    id: 'teen', stage: 3, emoji: '🍫', title: '십몇 놀이', sub: '10과 낱개로 나누기', tip: '10은 그대로 두고 낱개끼리만 계산해요.',
+    ex: { k: 'add', a: 13, b: 4 },
+    pool: () => [
+      ...from(1, 9).map((b) => ({ k: 'add', a: 10, b })),
+      ...pairs(from(11, 18), from(1, 8), (a, b) => (a % 10) + b <= 9 && { k: 'add', a, b }),
+      ...pairs(from(11, 19), from(1, 9), (a, b) => b <= a % 10 && { k: 'sub', a, b }),
+      ...from(11, 19).map((a) => ({ k: 'sub', a, b: 10 })),
+    ],
+  },
+  {
+    id: 'add20', stage: 3, emoji: '🎈', title: '10을 넘는 더하기', sub: '8 + 5처럼', tip: '큰 수를 먼저 10으로 만들고 남은 수를 더해요.',
+    ex: { k: 'add', a: 8, b: 5 },
+    pool: () => pairs(from(2, 9), from(2, 9), (a, b) => a + b > 10 && { k: 'add', a, b }),
+  },
+  {
+    id: 'sub20', stage: 3, emoji: '🎏', title: '십몇에서 빼기', sub: '13 − 5처럼', tip: '10에서 먼저 빼고 남은 낱개를 더해요.',
+    ex: { k: 'sub', a: 13, b: 5 },
+    pool: () => pairs(from(11, 18), from(2, 9), (a, b) => b > a - 10 && { k: 'sub', a, b }),
+  },
+  {
+    id: 'skip', stage: 4, emoji: '🐸', title: '뛰어 세기', sub: '2씩, 5씩, 10씩', tip: '몇씩 커지는지 먼저 찾아요.',
+    ex: { k: 'seq', a: 2, b: 2, c: 2 },
+    pool: () => [[2, from(2, 14, 2)], [5, from(5, 30, 5)], [10, from(10, 60, 10)]].flatMap(([b, as]) => pairs(as, [1, 2, 3], (a, c) => ({ k: 'seq', a, b, c }))),
+  },
+  {
+    id: 'tens', stage: 4, emoji: '🏰', title: '큰 수 더하기 빼기', sub: '30 + 20, 45 + 3처럼', tip: '10묶음은 10묶음끼리, 낱개는 낱개끼리 계산해요.',
+    ex: { k: 'add', a: 45, b: 3 },
+    pool: () => [
+      ...pairs(from(10, 80, 10), from(10, 80, 10), (a, b) => a + b <= 90 && { k: 'add', a, b }),
+      ...pairs(from(20, 90, 10), from(10, 80, 10), (a, b) => b < a && { k: 'sub', a, b }),
+      ...pairs(from(21, 58), from(1, 8), (a, b) => a % 10 && (a % 10) + b <= 9 && { k: 'add', a, b }),
+      ...pairs(from(21, 59), from(1, 9), (a, b) => b <= a % 10 && { k: 'sub', a, b }),
+    ],
+  },
+];
+export const unitOf = (id) => UNITS.find((u) => u.id === id);
+
+/** 화면에만 있는 특별한 학습지 (단원은 아님) */
+export const EXTRA = {
+  mix: { id: 'mix', emoji: '🎲', title: '골고루 섞어 풀기' },
+  miss: { id: 'miss', emoji: '🔁', title: '헷갈린 문제 다시' },
+};
+export const titleOf = (id) => (unitOf(id) || EXTRA[id])?.title || '';
+
+const shuffle = (list) => {
+  const a = [...list];
+  for (let i = a.length - 1; i > 0; i -= 1) {
+    const r = Math.floor(Math.random() * (i + 1));
+    [a[i], a[r]] = [a[r], a[i]];
+  }
+  return a;
+};
+const tag = (u, list) => list.map((p) => ({ ...p, u }));
+
+/** 겹치지 않게 n개 뽑기 (문제 가짓수가 모자라면 한 바퀴 더) */
+function take(list, n) {
+  if (!list.length) return [];
+  let out = [];
+  while (out.length < n) out = [...out, ...shuffle(list).slice(0, n - out.length)];
+  // 같은 문제가 바로 이어 나오지 않게
+  for (let i = 1; i < out.length; i += 1) {
+    if (pid(out[i]) !== pid(out[i - 1])) continue;
+    const s = out.findIndex((p, x) => pid(p) !== pid(out[i]) && pid(out[x - 1] || {}) !== pid(out[i]) && pid(out[x + 1] || {}) !== pid(out[i]));
+    if (s >= 0) [out[i], out[s]] = [out[s], out[i]];
+  }
+  return out;
+}
+
+/** 한 단원 문제 n개. 전에 헷갈린 문제가 있으면 조금 섞어 준다 */
+export function makeSet(u, n, misses = []) {
+  const pool = tag(u, unitOf(u).pool());
+  const again = shuffle(misses.filter((m) => m.u === u)).slice(0, Math.floor(n / 5));
+  const ids = new Set(again.map(pid));
+  return shuffle([...again, ...take(pool.filter((p) => !ids.has(pid(p))), n - again.length)]);
+}
+
+/** 해 본 단원에서 골고루 */
+export function makeMix(units, n) {
+  const us = shuffle(units);
+  const per = us.map((u, i) => take(tag(u, unitOf(u).pool()), Math.floor(n / us.length) + (i < n % us.length ? 1 : 0)));
+  return shuffle(per.flat());
+}
+
+export const starsFor = (first, total) => (first >= total * 0.9 ? 3 : first >= total * 0.6 ? 2 : 1);
+
+// ───────── 비법 ─────────
+// 그림: frames(10칸 상자) / line(수직선) / bond(가르기) / blocks(10묶음과 낱개) / pairs(10의 짝꿍)
+/** 10칸 상자. 글자 하나가 한 칸: a 분홍, b 파랑, A·B 지운 것, q 빈칸 강조 */
+const frames = (...boxes) => ({ t: 'frames', boxes: boxes.map((s) => s.padEnd(10, '.')) });
+/** 이어진 동그라미를 10칸씩 나눠 담기 */
+const inTens = (s) => frames(...(s.match(/.{1,10}/g) || ['']));
+const rep = (c, n) => c.repeat(n);
+/** 수직선: start에서 n번 뛰기 (d씩, 음수면 뒤로). span: 뛰기 전에도 같은 눈금이 보이게 끝까지의 칸 수 */
+function line(start, n, d, { hide, span = n } = {}) {
+  const u = Math.abs(d);
+  const end = start + span * d;
+  const lo = Math.max(0, Math.min(start, end) - u);
+  return { t: 'line', lo, hi: Math.max(start, end) + u, unit: u, start, n, d, hide };
+}
+const bond = (top, l, r) => ({ t: 'bond', top, l, r });
+const blocks = (a, b = null, cut = [0, 0]) => ({ t: 'blocks', a, b, cut });
+const split10 = (n) => [Math.floor(n / 10), n % 10];
+
+function tipCount(n) {
+  const all = inTens(rep('a', n));
+  const steps = [{ say: '손가락으로 하나씩 짚으면서 세요. 센 그림은 표시해 두세요.', pic: all }];
+  if (n >= 5) steps.push({ say: '5개씩 묶으면 빨라요. 상자 한 줄이 5개예요.', pic: inTens(rep('a', 5) + rep('b', Math.min(5, n - 5)) + rep('a', Math.min(5, Math.max(0, n - 10)))) });
+  if (n > 10) steps.push({ say: '꽉 찬 상자는 10개! 10 다음부터 이어서 세요.', pic: inTens(rep('a', 10) + rep('b', n - 10)) });
+  steps.push({ say: `모두 ${n}개예요!`, ask: '모두 몇 개일까요?', pic: all });
+  return [{ name: '묶어서 세기', steps }];
+}
+
+function tipSeq(p) {
+  const ans = answerOf(p);
+  const d = p.b;
+  const back = p.c === 0;
+  const near = back ? ans + d : ans - d;
+  return [
+    {
+      name: '옆의 수 보기',
+      steps: [
+        { say: d === 1 ? '수가 1씩 커지고 있어요.' : `옆의 수를 봐요. ${d}씩 커지고 있어요.`, pic: { ...line(p.a, 3, d), hide: ans } },
+        { say: back ? `${j(near, '을')} 봐요. 바로 앞의 수니까 ${j(d, '을')} 빼면 돼요.` : `${j(near, '을')} 봐요. ${near}에서 ${d}만큼 더 가요.`, pic: line(near, 1, back ? -d : d, { hide: ans }) },
+        { say: `빈칸은 ${j(ans, '이에요')}!`, ask: '빈칸에 들어갈 수는 몇일까요?', pic: line(near, 1, back ? -d : d), eq: `${near} ${back ? '−' : '+'} ${d} = {${ans}}` },
+      ],
+    },
+  ];
+}
+
+function tipSplit(a, b) {
+  const c = a - b;
+  return [
+    {
+      name: '동그라미로 묶기',
+      steps: [
+        { say: `동그라미를 ${a}개 놓아요.`, pic: frames(rep('a', a)) },
+        { say: `그중에서 ${b}개를 따로 묶어요.`, pic: frames(rep('a', b) + rep('b', c)) },
+        { say: `남은 동그라미는 ${c}개! ${j(a, '은')} ${j(b, '과')} ${j(c, '으로')} 가를 수 있어요.`, ask: '파란 동그라미는 몇 개일까요?', pic: frames(rep('a', b) + rep('b', c)), eq: `${a} = ${b} + {${c}}` },
+      ],
+    },
+    tipBetween(a, b),
+  ];
+}
+
+function tipBetween(a, b) {
+  const c = a - b;
+  return {
+    name: '사이 세기',
+    steps: [
+      { say: `${b}에서 출발해요.`, pic: line(b, 0, 1, { span: c }) },
+      { say: `${j(a, '이')} 될 때까지 한 칸씩 가요. 몇 번 뛰었는지 세요.`, pic: line(b, c, 1) },
+      { say: `${NATIVE[c]} 번 뛰었어요! 답은 ${j(c, '이에요')}.`, ask: '몇 번 뛰었을까요?', pic: line(b, c, 1), eq: `${a} − ${b} = {${c}}` },
+    ],
+  };
+}
+
+const tipDouble = (a) => ({
+  name: '쌍둥이 수',
+  steps: [
+    { say: `${j(a, '과')} ${a}, 똑같은 수가 둘이에요. 쌍둥이 수는 통째로 외우면 편해요.`, pic: frames(rep('a', a), rep('b', a)) },
+    { say: `${a} 더하기 ${j(a, '은')} ${a * 2}! 세 번 따라 말해 봐요.`, ask: `${a} 더하기 ${j(a, '은')} 몇일까요?`, pic: frames(rep('a', a), rep('b', a)), eq: `${a} + ${a} = {${a * 2}}` },
+  ],
+});
+
+function tipAddSmall(a, b) {
+  const big = Math.max(a, b);
+  const small = Math.min(a, b);
+  const sum = a + b;
+  const heard = from(big + 1, sum).join(', ');
+  const on = {
+    name: '큰 수부터 이어 세기',
+    steps:
+      small === 1
+        ? [
+            { say: '1을 더하면 바로 다음 수가 돼요.', pic: line(big, 0, 1, { span: 1 }) },
+            { say: `${big} 다음 수는 ${sum}!`, ask: `${big} 다음 수는 몇일까요?`, pic: line(big, 1, 1), eq: `${a} + ${b} = {${sum}}` },
+          ]
+        : [
+            { say: a === b ? `${j(big, '을')} 마음속에 쏙 넣어요.` : `더 큰 수는 ${j(big, '이에요')}. ${j(big, '을')} 마음속에 쏙 넣어요.`, pic: line(big, 0, 1, { span: small }) },
+            { say: `${big} 다음 수부터 손가락을 접으면서 ${NATIVE[small]} 번 세요.`, pic: line(big, small, 1) },
+            { say: `${heard}! 답은 ${j(sum, '이에요')}.`, ask: '마지막에 센 수는 몇일까요?', pic: line(big, small, 1), eq: `${a} + ${b} = {${sum}}` },
+          ],
+  };
+  const draw = {
+    name: '그림으로 모으기',
+    steps: [
+      { say: `분홍 동그라미를 ${a}개 놓아요.`, pic: frames(rep('a', a)) },
+      { say: `이어서 파란 동그라미를 ${b}개 놓아요.`, pic: frames(rep('a', a) + rep('b', b)) },
+      { say: `모두 세면 ${j(sum, '이에요')}!`, ask: '모두 몇 개일까요?', pic: frames(rep('a', a) + rep('b', b)), eq: `${a} + ${b} = {${sum}}` },
+    ],
+  };
+  return a === b ? [on, draw, tipDouble(a)] : [on, draw];
+}
+
+function tipFill(x) {
+  const y = 10 - x;
+  return [
+    {
+      name: '빈칸 세기',
+      steps: [
+        { say: `10칸 상자에 동그라미를 ${x}개 넣었어요.`, pic: frames(rep('a', x)) },
+        { say: '꽉 차려면 몇 개가 더 필요할까요? 빈칸을 세요.', pic: frames(rep('a', x) + rep('q', y)) },
+        { say: `빈칸이 ${y}개! ${j(x, '과')} ${j(y, '은')} 10의 짝꿍이에요.`, ask: '빈칸은 몇 개일까요?', pic: frames(rep('a', x) + rep('q', y)), eq: `${x} + {${y}} = 10` },
+      ],
+    },
+    tipPair(x, `${x} + {${y}} = 10`),
+  ];
+}
+const tipPair = (x, eq) => ({
+  name: '10의 짝꿍 외우기',
+  steps: [
+    { say: '1과 9, 2와 8, 3과 7, 4와 6, 5와 5. 둘을 더하면 10이 되는 짝꿍이에요.', pic: { t: 'pairs', x: 0 } },
+    { say: `${x}의 짝꿍은 ${10 - x}!`, ask: `${x}의 짝꿍은 누구일까요?`, pic: { t: 'pairs', x }, eq },
+  ],
+});
+
+function tipSubSmall(a, b) {
+  const c = a - b;
+  const eq = `${a} − ${b} = {${c}}`;
+  if (!c) {
+    return [
+      {
+        name: '똑같은 수 빼기',
+        steps: [
+          { say: `${a}개가 있어요.`, pic: frames(rep('a', a)) },
+          { say: '있는 만큼 다 빼면 하나도 안 남아요. 답은 0이에요.', ask: '하나도 안 남았어요. 하나도 없는 수는 무엇일까요?', pic: frames(rep('A', a)), eq },
+        ],
+      },
+    ];
+  }
+  const cross = {
+    name: '지우면서 세기',
+    steps: [
+      { say: `동그라미를 ${a}개 놓아요.`, pic: frames(rep('a', a)) },
+      { say: `뒤에서부터 ${b}개를 지워요.`, pic: frames(rep('a', c) + rep('A', b)) },
+      { say: `남은 건 ${c}개예요!`, ask: '안 지운 동그라미는 몇 개일까요?', pic: frames(rep('a', c) + rep('A', b)), eq },
+    ],
+  };
+  const back = {
+    name: '거꾸로 세기',
+    steps: [
+      { say: `${j(a, '을')} 마음속에 쏙 넣어요.`, pic: line(a, 0, -1, { span: b }) },
+      { say: `${a} 앞의 수로 거꾸로 ${NATIVE[b]} 번 세요.`, pic: line(a, b, -1) },
+      { say: `${from(c, a - 1).reverse().join(', ')}! 답은 ${j(c, '이에요')}.`, ask: '마지막에 센 수는 몇일까요?', pic: line(a, b, -1), eq },
+    ],
+  };
+  const list = b <= 3 ? [back, cross] : c <= 3 ? [tipBetween(a, b), cross] : [cross, tipBetween(a, b)];
+  return a === 10 ? [tipPair(b, eq), ...list] : list;
+}
+
+function tipAddCarry(a, b) {
+  const big = Math.max(a, b);
+  const small = Math.min(a, b);
+  const need = 10 - big;
+  const rest = small - need;
+  const sum = a + b;
+  const last = { say: `10에 ${j(rest, '을')} 더하면 ${j(sum, '이에요')}!`, ask: `10에 ${j(rest, '을')} 더하면 몇일까요?`, pic: frames(rep('a', big) + rep('b', need), rep('b', rest)), eq: `10 + ${rest} = {${sum}}` };
+  const tips = [
+    {
+      name: '10 만들기',
+      steps: [
+        { say: `${a === b ? '' : '더 큰 수 '}${j(big, '을')} 봐요. ${j(big, '이')} 10이 되려면 ${need}개가 더 필요해요.`, pic: frames(rep('a', big) + rep('q', need), rep('b', small)), eq: `${big} + ${need} = 10` },
+        { say: `${j(small, '을')} ${j(need, '과')} ${j(rest, '으로')} 갈라요.`, pic: bond(small, need, rest) },
+        { say: `${need}개를 옮겨서 10을 꽉 채워요. ${rest}개가 남았어요.`, pic: last.pic, eq: `${big} + ${need} = 10` },
+        last,
+      ],
+    },
+  ];
+  if (a === b) tips.push(tipDouble(a));
+  if (big - small === 1) {
+    tips.push({
+      name: '쌍둥이 수 이용하기',
+      steps: [
+        { say: `${j(small, '과')} ${j(big, '은')} 하나 차이! 쌍둥이 수 ${small} 더하기 ${j(small, '을')} 먼저 해요.`, pic: frames(rep('a', small), rep('a', small)), eq: `${small} + ${small} = ${small * 2}` },
+        { say: `1이 더 있으니까 ${small * 2} 다음 수, ${j(sum, '이에요')}!`, ask: `${small * 2} 다음 수는 몇일까요?`, pic: frames(rep('a', small), `${rep('a', small)}b`), eq: `${small * 2} + 1 = {${sum}}` },
+      ],
+    });
+  }
+  if (big === 9) {
+    tips.push({
+      name: '9는 10이라고 생각하기',
+      steps: [
+        { say: `9는 10이랑 1 차이예요. 10이라고 생각하고 더해요.`, pic: frames(`${rep('a', 9)}q`, rep('b', small)), eq: `10 + ${small} = ${10 + small}` },
+        { say: `1을 더 많이 더했으니까 1을 다시 빼요. ${j(sum, '이에요')}!`, ask: `1을 더 많이 더했어요. ${10 + small}에서 1을 빼면 몇일까요?`, pic: line(10 + small, 1, -1), eq: `${10 + small} − 1 = {${sum}}` },
+      ],
+    });
+  }
+  return tips;
+}
+
+function tipSubBorrow(a, b) {
+  const ones = a - 10;
+  const ans = a - b;
+  const left = 10 - b;
+  const rest = b - ones;
+  const tens10 = rep('a', left) + rep('A', b);
+  return [
+    {
+      name: '10에서 먼저 빼기',
+      steps: [
+        { say: `${j(a, '을')} ${j(10, '과')} ${j(ones, '으로')} 갈라요.`, pic: bond(a, 10, ones) },
+        { say: `10에서 ${j(b, '을')} 먼저 빼요. ${j(left, '이')} 남아요.`, pic: frames(tens10, rep('b', ones)), eq: `10 − ${b} = ${left}` },
+        { say: `남은 ${j(left, '과')} 낱개 ${j(ones, '을')} 모으면 ${j(ans, '이에요')}!`, ask: `남은 ${j(left, '과')} 낱개 ${j(ones, '을')} 모으면 몇일까요?`, pic: frames(tens10, rep('b', ones)), eq: `${left} + ${ones} = {${ans}}` },
+      ],
+    },
+    {
+      name: '두 번에 나눠 빼기',
+      steps: [
+        { say: `먼저 낱개 ${j(ones, '을')} 다 빼서 10을 만들어요.`, pic: frames(rep('a', 10), rep('B', ones)), eq: `${a} − ${ones} = 10` },
+        { say: `${j(b, '을')} 빼야 하는데 ${j(ones, '을')} 뺐으니까, 아직 ${j(rest, '을')} 더 빼야 해요.`, pic: bond(b, ones, rest) },
+        { say: `10에서 ${j(rest, '을')} 빼면 ${j(ans, '이에요')}!`, ask: `10에서 ${j(rest, '을')} 빼면 몇일까요?`, pic: frames(rep('a', ans) + rep('A', rest), rep('B', ones)), eq: `10 − ${rest} = {${ans}}` },
+      ],
+    },
+  ];
+}
+
+/** 23은 '10묶음 2개, 낱개 3개' */
+const inBlocks = ([t, o]) => [t && `10묶음 ${t}개`, o && `낱개 ${o}개`].filter(Boolean).join(', ');
+
+function tipBlocksAdd(a, b) {
+  const A = split10(a);
+  const B = split10(b);
+  const sum = a + b;
+  const steps = [{ say: `${j(a, '은')} ${inBlocks(A)}예요. ${j(b, '은')} ${inBlocks(B)}예요.`, pic: blocks(A, B) }];
+  if (A[0] && B[0]) steps.push({ say: `10묶음끼리 더해요. ${A[0]} 더하기 ${j(B[0], '은')} ${A[0] + B[0]}, 10묶음이 ${A[0] + B[0]}개예요.`, pic: blocks(A, B), eq: `${A[0]} + ${B[0]} = ${A[0] + B[0]}` });
+  else if (A[1]) steps.push({ say: `${A[0] * 10}은 그대로 두고 낱개끼리 더해요. ${A[1]} 더하기 ${j(B[1], '은')} ${j(A[1] + B[1], '이에요')}.`, pic: blocks(A, B), eq: `${A[1]} + ${B[1]} = ${A[1] + B[1]}` });
+  const S = split10(sum);
+  steps.push({
+    say: S[1] ? `${j(S[0] * 10, '과')} ${j(S[1], '을')} 모으면 ${j(sum, '이에요')}!` : `10묶음이 ${S[0]}개니까 ${j(sum, '이에요')}!`,
+    ask: S[1] ? `${j(S[0] * 10, '과')} ${j(S[1], '을')} 모으면 몇일까요?` : `10묶음이 ${S[0]}개면 몇일까요?`,
+    pic: blocks(S),
+    eq: `${a} + ${b} = {${sum}}`,
+  });
+  return [{ name: B[0] ? '10묶음끼리 더하기' : '낱개끼리 더하기', steps }];
+}
+
+function tipBlocksSub(a, b) {
+  const A = split10(a);
+  const B = split10(b);
+  const ans = a - b;
+  const S = split10(ans);
+  const steps = [
+    { say: `${j(a, '은')} ${inBlocks(A)}예요.`, pic: blocks(A) },
+    B[0]
+      ? { say: `10묶음에서 ${B[0]}개를 빼요. 10묶음이 ${S[0] ? `${S[0]}개 남아요` : '하나도 안 남아요'}.`, pic: blocks(A, null, B), eq: `${A[0]} − ${B[0]} = ${S[0]}` }
+      : { say: `${A[0] * 10}은 그대로 두고 낱개에서 ${B[1]}개를 빼요. 낱개가 ${S[1] ? `${S[1]}개 남아요` : '하나도 안 남아요'}.`, pic: blocks(A, null, B), eq: `${A[1]} − ${B[1]} = ${S[1]}` },
+    { say: `남은 건 ${inBlocks(S)}. 답은 ${j(ans, '이에요')}!`, ask: `남은 건 ${inBlocks(S)}. 모두 몇일까요?`, pic: blocks(S), eq: `${a} − ${b} = {${ans}}` },
+  ];
+  return [{ name: B[0] ? '10묶음끼리 빼기' : '낱개끼리 빼기', steps }];
+}
+
+/** 이 문제를 쉽게 푸는 방법들 (첫 번째가 가장 추천하는 방법) */
+export function tipsOf(p) {
+  const { a, b } = p;
+  if (p.k === 'count') return tipCount(a);
+  if (p.k === 'seq') return tipSeq(p);
+  if (p.k === 'bond') return p.c ? tipAddSmall(b, a - b) : tipSplit(a, b);
+  if (p.k === 'fill') return tipFill(a);
+  if (p.k === 'add') {
+    if (a >= 10) return tipBlocksAdd(a, b);
+    return a + b > 10 ? tipAddCarry(a, b) : tipAddSmall(a, b);
+  }
+  if (a <= 10) return tipSubSmall(a, b);
+  return b < 10 && b > a % 10 ? tipSubBorrow(a, b) : tipBlocksSub(a, b);
+}
+
+// ───────── 기록 ─────────
+// 학습지 한 장의 기록 { id, u, date, at, total, first: 한 번에 맞힌 수, tips: 비법을 본 문제 수, by: { 단원: [한 번에 맞힌 수, 푼 수] }, retry: 헷갈린 문제만 다시 푼 것 }
+
+/** 그날 푼 수학: 몇 문제, 한 번에 몇 개 (안 풀었으면 null) */
+export function mathOfDay(log, date) {
+  const list = log.filter((l) => l.date === date);
+  if (!list.length) return null;
+  return { sheets: list.length, total: list.reduce((s, l) => s + l.total, 0), first: list.reduce((s, l) => s + l.first, 0) };
+}
+
+/** 단원별로 최근 다섯 장에서 한 번에 맞힌 비율 (엄마 아빠 기록용) */
+export function unitStats(log) {
+  return UNITS.map((unit) => {
+    const mine = log.filter((l) => l.by?.[unit.id]);
+    const recent = mine.filter((l) => !l.retry).slice(-5).map((l) => l.by[unit.id]); // 방금 틀린 걸 다시 푼 건 빼고
+    const total = recent.reduce((s, x) => s + x[1], 0);
+    return { unit, solved: mine.reduce((s, l) => s + l.by[unit.id][1], 0), rate: total ? recent.reduce((s, x) => s + x[0], 0) / total : null };
+  });
+}

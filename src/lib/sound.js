@@ -72,3 +72,6 @@ export function speak(text) {
   if (ko) u.voice = ko;
   window.speechSynthesis.speak(u);
 }
+
+/** 읽어 주던 말을 멈춘다 (화면을 나갈 때) */
+export const hush = () => window.speechSynthesis?.cancel();

@@ -91,9 +91,8 @@ export async function resolveImage(ref) {
   return ref.startsWith('img:') ? kvGet(ref) : ref;
 }
 
-/** 이미지 한 장을 A4에 꽉 차게 인쇄 (아이패드에서는 AirPrint 창이 뜬다) */
-export async function printImage(src, title = '') {
-  if (!src) return;
+/** 인쇄할 때만 보이는 빈 자리 */
+export function printArea(className = '') {
   let area = document.getElementById('print-area');
   if (!area) {
     area = document.createElement('div');
@@ -101,6 +100,24 @@ export async function printImage(src, title = '') {
     document.body.appendChild(area);
   }
   area.innerHTML = '';
+  area.className = className;
+  return area;
+}
+
+export function setPrintPage(landscape = false, margin = '8mm') {
+  let style = document.getElementById('print-page-style');
+  if (!style) {
+    style = document.createElement('style');
+    style.id = 'print-page-style';
+    document.head.appendChild(style);
+  }
+  style.textContent = `@page { size: A4 ${landscape ? 'landscape' : 'portrait'}; margin: ${margin}; }`;
+}
+
+/** 이미지 한 장을 A4에 꽉 차게 인쇄 (아이패드에서는 AirPrint 창이 뜬다) */
+export async function printImage(src, title = '') {
+  if (!src) return;
+  const area = printArea();
   const img = document.createElement('img');
   img.alt = title;
   area.appendChild(img);
@@ -110,14 +127,7 @@ export async function printImage(src, title = '') {
     img.src = src;
   });
   // 가로로 긴 그림은 가로 방향 용지로
-  const landscape = img.naturalWidth > img.naturalHeight;
-  let style = document.getElementById('print-page-style');
-  if (!style) {
-    style = document.createElement('style');
-    style.id = 'print-page-style';
-    document.head.appendChild(style);
-  }
-  style.textContent = `@page { size: A4 ${landscape ? 'landscape' : 'portrait'}; margin: 8mm; }`;
+  setPrintPage(img.naturalWidth > img.naturalHeight);
   setTimeout(() => window.print(), 50);
 }
 
