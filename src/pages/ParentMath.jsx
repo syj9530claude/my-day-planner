@@ -1,5 +1,5 @@
 import { useApp } from '../lib/state';
-import { mathOfDay, pid, textOf, titleOf, unitStats } from '../lib/math';
+import { STAGES, mathOfDay, pid, textOf, titleOf, unitStats } from '../lib/math';
 import { dateKey, thisWeek } from '../lib/time';
 
 /** 엄마 아빠 방: 수학을 얼마나 풀었고 무엇을 어려워하는지 */
@@ -35,6 +35,18 @@ export default function ParentMath() {
             가장 최근: {log.at(-1).date.slice(5).replace('-', '/')} {titleOf(log.at(-1).u)} {log.at(-1).total}문제 중 {log.at(-1).first}문제 (비법을 본 문제 {log.at(-1).tips}개)
           </p>
         )}
+      </div>
+
+      <div className="card">
+        <h3 className="card-title">🪜 어디서부터 할까요?</h3>
+        <p className="muted">고른 단계부터 보여 줘요. 더 쉬운 단계는 접어 두고, 필요할 때 펼쳐 볼 수 있어요.</p>
+        <div className="choice">
+          {STAGES.map((st) => (
+            <button key={st.key} type="button" className={`choice-btn ${state.settings.mathFrom === st.key ? 'on' : ''}`} aria-pressed={state.settings.mathFrom === st.key} onClick={() => update((s) => void (s.settings.mathFrom = st.key))}>
+              {st.icon} {st.title}
+            </button>
+          ))}
+        </div>
       </div>
 
       {stats.length > 0 && (
@@ -84,7 +96,8 @@ export default function ParentMath() {
           <li>손가락으로 세도 괜찮아요. 충분히 세어 본 뒤에 저절로 외워져요.</li>
           <li>빨리 푸는 것보다 “어떻게 풀었어?” 하고 방법을 말해 보게 하면 좋아요.</li>
           <li>하루 5~10문제씩 짧게, 자주 하는 편이 한 번에 많이 하는 것보다 좋아요.</li>
-          <li>‘10의 짝꿍’이 술술 나온 뒤에 ‘10을 넘는 더하기’로 넘어가면 훨씬 쉬워요.</li>
+          <li>‘몇십을 넘는 더하기(27 + 5)’가 편해진 뒤에 ‘두 자리 더하기 도전(27 + 35)’으로 넘어가면 훨씬 쉬워요.</li>
+          <li>구구단은 외우기 전에 ‘몇씩 몇 묶음’과 ‘뛰어 세기’로 뜻을 먼저 알게 해 주세요.</li>
         </ul>
       </div>
     </div>

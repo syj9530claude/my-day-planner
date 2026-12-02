@@ -7,7 +7,7 @@ import { Pic, Question } from './MathArt';
 import Modal from './Modal';
 
 /** 한 장에 들어가는 문제 수: 그림이 큰 단원은 조금만 */
-const PER_PAGE = { count: 6, split: 12, seq: 12, skip: 12 };
+const PER_PAGE = { count: 6, split: 12, seq: 12, skip: 12, mulpic: 8 };
 const perPage = (u) => PER_PAGE[u] || 20;
 
 /** 종이 학습지 한 장 (날짜와 이름은 아이가 직접 써 보게 비워 둔다) */

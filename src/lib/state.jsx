@@ -64,6 +64,7 @@ export const initialState = () => ({
     specialBonus: 1,
     customDays: [], // { id, md: '03-14', name, emoji }
     mathCount: 10, // 수학 한 장에 몇 문제
+    mathFrom: 4, // 수학을 어느 단계부터 할지 (아래 단계는 접어 둔다)
     cheerImages: [], // 축하해 줄 친구 사진 (이미지 id)
   },
 });

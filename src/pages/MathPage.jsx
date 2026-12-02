@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useApp } from '../lib/state';
-import { EXTRA, STAGES, UNITS, answerOf, makeMix, makeSet, mathOfDay, pid, sayOf, starsFor, titleOf, unitOf } from '../lib/math';
+import { EXTRA, STAGES, UNITS, answerOf, makeMix, makeSet, mathOfDay, pid, sayOf, starsFor, titleOf, unitOf, unitsFrom } from '../lib/math';
 import { hush, sfx, speak } from '../lib/sound';
 import { dateKey, uid } from '../lib/time';
 import { Question, TipPlayer } from '../components/MathArt';
@@ -12,13 +12,14 @@ const RUN_KEY = 'math-run';
 const MISS_MAX = 60;
 const YES = ['딩동댕!', '맞았어요!', '척척박사!', '좋아요!', '바로 그거예요!'];
 const pick = (list) => list[Math.floor(Math.random() * list.length)];
+const ASK = { add: '더하면 몇일까요?', sub: '빼면 몇일까요?', mul: '곱하면 몇일까요?', three: '차례로 계산하면?' };
 const friendOf = (u) => STAGES.findIndex((s) => s.key === unitOf(u).stage);
 
 // 풀던 학습지는 다른 탭에 다녀오거나 앱을 껐다 켜도 이어서 (그날만)
 function loadRun() {
   try {
     const r = JSON.parse(localStorage.getItem(RUN_KEY));
-    return r?.date === dateKey() && r.list?.length > r.i ? r : null;
+    return r?.date === dateKey() && r.list?.length > r.i && r.results?.length === r.i ? r : null;
   } catch {
     return null;
   }
@@ -90,8 +91,7 @@ function Play({ run, setRun, onFinish, onQuit }) {
     if (t === 1) {
       // 처음 틀린 문제는 '헷갈린 문제'에 모아 둔다
       update((s) => {
-        const { u, k, a, b, c } = p;
-        s.mathMiss = [{ u, k, a, b, c, at: Date.now() }, ...s.mathMiss.filter((m) => pid(m) !== pid(p))].slice(0, MISS_MAX);
+        s.mathMiss = [{ ...p, at: Date.now() }, ...s.mathMiss.filter((m) => pid(m) !== pid(p))].slice(0, MISS_MAX);
       });
     }
     const msg = t === 1 ? '괜찮아요! 다시 생각해 봐요.' : t === 2 ? '비법을 같이 봐요!' : '답을 알려 줄게요. 따라 써 봐요!';
@@ -115,7 +115,7 @@ function Play({ run, setRun, onFinish, onQuit }) {
     }
     sfx.tap();
     if (k === 'del') setInput((v) => v.slice(0, -1));
-    else setInput((v) => (v === '0' ? k : v.length < 2 ? v + k : v));
+    else setInput((v) => (v === '0' ? k : v.length < 3 ? v + k : v));
   };
 
   // 아이패드에 키보드를 연결했을 때도 쓸 수 있게
@@ -156,7 +156,7 @@ function Play({ run, setRun, onFinish, onQuit }) {
             <button type="button" className="icon-btn" onClick={() => speak(sayOf(p))} aria-label="문제 읽어 주기">
               🔊
             </button>
-            <span>{p.k === 'count' ? '모두 몇 개일까요?' : p.k === 'bond' ? (p.c ? '두 수를 모으면?' : '둘로 가르면?') : p.k === 'seq' ? '빈칸에 알맞은 수는?' : p.k === 'fill' ? '10이 되려면?' : p.k === 'add' ? '더하면 몇일까요?' : '빼면 몇일까요?'}</span>
+            <span>{p.k === 'count' ? '모두 몇 개일까요?' : p.k === 'bond' ? (p.c ? '두 수를 모으면?' : '둘로 가르면?') : p.k === 'seq' ? '빈칸에 알맞은 수는?' : p.k === 'fill' ? '10이 되려면?' : ASK[p.k]}</span>
           </div>
           <div className="mt-center">
             <Question key={run.i} p={p} value={input} mark={mark} tappable />
@@ -247,6 +247,7 @@ export default function MathPage() {
   const [unit, setUnit] = useState(null);
   const [done, setDone] = useState(null); // { u, stars, first, total, again }
   const [printing, setPrinting] = useState(false);
+  const [showEasy, setShowEasy] = useState(false);
 
   useEffect(() => hush, []);
   const setRun = useCallback((r) => {
@@ -256,14 +257,16 @@ export default function MathPage() {
 
   const n = state.settings.mathCount;
   const stars = state.mathStars;
+  const { mathFrom } = state.settings;
+  const units = unitsFrom(mathFrom);
 
   /** given: 방금 헷갈린 문제만 다시 풀 때 (별에는 넣지 않는다) */
   const start = (u, given) => {
     hush();
     let list = given;
     if (!list && u === 'mix') {
-      const played = UNITS.filter((x) => stars[x.id]).map((x) => x.id);
-      list = makeMix(played.length > 1 ? played : ['add9', 'sub9'], n);
+      const played = units.filter((x) => stars[x.id]);
+      list = makeMix((played.length > 1 ? played : units.slice(0, 3)).map((x) => x.id), n);
     } else if (!list) list = u === 'miss' ? state.mathMiss.slice(0, n) : makeSet(u, n, state.mathMiss);
     setDone(null);
     if (list.length) setRun({ u, date: dateKey(), list, i: 0, tries: 0, tipped: false, results: [], retry: !!given });
@@ -296,10 +299,29 @@ export default function MathPage() {
 
   const today = mathOfDay(state.mathLog, dateKey());
   // 별 두 개를 받은 가장 높은 단원 다음을 권한다 (쉬운 단원을 건너뛰어도 뒤로 돌아가지 않게)
-  const high = UNITS.map((x) => (stars[x.id] || 0) > 1).lastIndexOf(true);
+  const high = units.map((x) => (stars[x.id] || 0) > 1).lastIndexOf(true);
   const low = (x) => (stars[x.id] || 0) < 2;
-  const nextUnit = UNITS.slice(high + 1).find(low) || UNITS.find(low);
+  const nextUnit = units.slice(high + 1).find(low) || units.find(low);
   const after = done && unitOf(done.u) && UNITS[UNITS.findIndex((x) => x.id === done.u) + 1];
+
+  const stage = (st) => (
+    <section key={st.key}>
+      <h2 className="section-title">
+        {st.icon} {st.title}
+      </h2>
+      <div className="mt-grid">
+        {UNITS.filter((x) => x.stage === st.key).map((x) => (
+          <button key={x.id} type="button" className={`mt-card s${st.key} ${nextUnit?.id === x.id ? 'next' : ''}`} onClick={() => setUnit(x.id)}>
+            {nextUnit?.id === x.id && <em>여기 해 봐요!</em>}
+            <span>{x.emoji}</span>
+            <b>{x.title}</b>
+            <small>{x.sub}</small>
+            <Stars n={stars[x.id] || 0} />
+          </button>
+        ))}
+      </div>
+    </section>
+  );
 
   return (
     <div className="math">
@@ -339,24 +361,13 @@ export default function MathPage() {
               <small>{state.mathMiss.length ? `${state.mathMiss.length}문제가 기다려요` : '지금은 하나도 없어요'}</small>
             </button>
           </div>
-          {STAGES.map((st) => (
-            <section key={st.key}>
-              <h2 className="section-title">
-                {st.icon} {st.title}
-              </h2>
-              <div className="mt-grid">
-                {UNITS.filter((x) => x.stage === st.key).map((x) => (
-                  <button key={x.id} type="button" className={`mt-card s${st.key} ${nextUnit?.id === x.id ? 'next' : ''}`} onClick={() => setUnit(x.id)}>
-                    {nextUnit?.id === x.id && <em>여기 해 봐요!</em>}
-                    <span>{x.emoji}</span>
-                    <b>{x.title}</b>
-                    <small>{x.sub}</small>
-                    <Stars n={stars[x.id] || 0} />
-                  </button>
-                ))}
-              </div>
-            </section>
-          ))}
+          {STAGES.filter((st) => st.key >= mathFrom).map(stage)}
+          {mathFrom > 1 && (
+            <button type="button" className="btn ghost mt-easy" onClick={() => setShowEasy(!showEasy)} aria-expanded={showEasy}>
+              {showEasy ? '▲ 쉬운 단계 접기' : '🌱 쉬운 단계도 보기'}
+            </button>
+          )}
+          {showEasy && STAGES.filter((st) => st.key < mathFrom).map(stage)}
         </div>
       )}
 
