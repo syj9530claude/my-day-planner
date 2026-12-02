@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useApp } from './lib/state';
-import { sfx } from './lib/sound';
+import { audioContext, sfx } from './lib/sound';
 import Today from './pages/Today';
 import ClockPage from './pages/ClockPage';
 import Profile from './pages/Profile';
@@ -9,6 +9,7 @@ import Scrap from './pages/Scrap';
 import Parent from './pages/Parent';
 import Records from './pages/Records';
 import Sky from './pages/Sky';
+import Piano from './pages/Piano';
 import ParentGate from './components/ParentGate';
 import Welcome from './pages/Welcome';
 import { appTitle } from './lib/special';
@@ -19,6 +20,7 @@ const TABS = [
   { key: 'record', icon: '📅', label: '기록' },
   { key: 'me', icon: '🧒', label: '나' },
   { key: 'draw', icon: '🎨', label: '그림' },
+  { key: 'piano', icon: '🎹', label: '피아노' },
   { key: 'scrap', icon: '✂️', label: '도안' },
   { key: 'sky', icon: '🌌', label: '별자리' },
   { key: 'parent', icon: '🔒', label: '엄마아빠' },
@@ -38,6 +40,7 @@ export default function App() {
   const [unlockedAt, setUnlockedAt] = useState(0);
   const [colorReq, setColorReq] = useState(null);
   const [skyFocus, setSkyFocus] = useState(null);
+  const [pianoFull, setPianoFull] = useState(false); // 피아노를 크게: 아래 메뉴 숨기기
   const unlocked = Date.now() - unlockedAt < UNLOCK_MS;
 
   useEffect(() => {
@@ -75,6 +78,7 @@ export default function App() {
   }, [title]);
 
   const go = (k) => {
+    if (k === 'piano') audioContext(); // 효과음을 꺼 두었어도 피아노 소리는 켜지게
     sfx.tap();
     setTab(k);
   };
@@ -85,7 +89,7 @@ export default function App() {
   if (!state.profile.name.trim()) return <Welcome onDone={() => setTab('today')} />;
 
   return (
-    <div className={`app tab-${tab}`}>
+    <div className={`app tab-${tab} ${tab === 'piano' && pianoFull ? 'full' : ''}`}>
       <main className="main">
         {tab === 'today' && <Today goParent={() => go('parent')} goRecords={() => go('record')} />}
         {tab === 'clock' && <ClockPage />}
@@ -107,6 +111,7 @@ export default function App() {
         <div className="draw-wrap" hidden={tab !== 'draw'}>
           <Draw request={colorReq} />
         </div>
+        {tab === 'piano' && <Piano full={pianoFull} setFull={setPianoFull} />}
         {tab === 'scrap' && (
           <Scrap
             onColor={(src) => {

@@ -9,6 +9,7 @@
    - 아이 이름은 앱 안에서 등록하는 방식이에요. 코드에는 이름이 필요 없어요.
    - 예시가 필요하면 `하늘이`, `김하늘` 같은 가상의 이름을 써요.
 3. **저작권 캐릭터(티니핑 등)를 그리거나 따라 만들지 마세요.** 대신 직접 디자인한 캐릭터(`src/components/SantaArt.jsx`의 반짝이 요정 친구들)를 쓰거나, 엄마 아빠가 앱에서 올리는 사진 기능을 써요.
+   - 노래도 마찬가지예요. `src/data/songs.js`에는 **저작권이 끝난 곡의 멜로디만** 넣고 가사는 넣지 않아요. 요즘 만화·가요 악보는 사용자가 앱에서 사진으로 올리거나 직접 만들어요.
 4. 사용자는 7살 아이의 부모예요. 화면 글은 **아이가 읽기 쉬운 말**로, 버튼은 **크게**(아이패드 손가락 기준, 최소 44~52px), 소리·읽어 주기(🔊)를 활용해요.
 5. 서버나 DB는 없어요. **모든 데이터는 아이패드 브라우저의 IndexedDB에만** 저장돼요. 백엔드를 추가하자고 먼저 제안하지 마세요(사용자가 원할 때만).
 
@@ -35,6 +36,7 @@
 | 📅 기록·통계 | `src/pages/Records.jsx`, `src/lib/records.js` |
 | 🧒 나(프로필·별자리·띠) | `src/pages/Profile.jsx`, `src/data/zodiac.js` |
 | 🎨 그림·바다/우주 보내기 | `src/pages/Draw.jsx`, `src/components/Aquarium.jsx` |
+| 🎹 피아노(따라 치기·악보 사진·악보 만들기) | `src/pages/Piano.jsx`, `src/components/Keyboard.jsx`, `src/components/SheetMusic.jsx`, `src/lib/piano.js`, `src/data/songs.js` |
 | ✂️ 도안함 | `src/pages/Scrap.jsx` |
 | 🌌 별자리 하늘 지도 | `src/pages/Sky.jsx`, `src/lib/sky.js`, `src/data/stars.js` |
 | 🔒 엄마아빠 방 | `src/pages/Parent.jsx`, `src/pages/ParentChances.jsx`, `src/pages/Planner.jsx`, `src/components/ParentGate.jsx` |

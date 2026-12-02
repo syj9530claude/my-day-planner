@@ -2,18 +2,20 @@
 let ac = null;
 export const prefs = { sound: true, voice: true };
 
-function audio() {
+/** 소리 장치 (피아노도 같이 쓴다). 화면을 누를 때 불러야 아이패드에서 켜진다 */
+export function audioContext() {
   if (!ac) {
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return null;
     ac = new AC();
   }
-  if (ac.state === 'suspended') ac.resume();
+  // 아이패드는 전화·시리 뒤에 'interrupted'가 되기도 한다
+  if (ac.state !== 'running') ac.resume().catch(() => {});
   return ac;
 }
 
 function tone(freq, start, dur, type = 'sine', vol = 0.18) {
-  const a = audio();
+  const a = audioContext();
   if (!a) return;
   const t0 = a.currentTime + start;
   const o = a.createOscillator();

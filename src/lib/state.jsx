@@ -49,6 +49,9 @@ export const initialState = () => ({
   chances: [], // 착한 일 찬스 { id, reason, at, usedAt, historyId }
   specialDraws: {}, // { '2026-12-25': 특별한 날 보너스로 뽑은 횟수 }
   ddays: [], // 기다리는 날 { id, title, emoji, date: 'YYYY-MM-DD', yearly, at }
+  scores: [], // 피아노 악보 사진 { id, title, pages: [이미지 id], at }
+  mySongs: [], // 내가 만든 악보 { id, title, beats, bpm, notes: [{ m, len }], at }
+  songStars: {}, // 따라 치기 최고 별 { songId: 1~3 }
   settings: {
     drawRule: 100,
     sound: true,
